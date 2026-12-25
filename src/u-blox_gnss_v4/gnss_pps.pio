@@ -1,0 +1,33 @@
+; The pio program that enables measuring duration between 2 PPS (pulse-per-second) signals.
+; The program has a tight loop that decrements X. If PPS pin goes high, the program temprarily exits the loop
+; and pushes the current value of X. then, it iexecutes another tight loop continuing decrementing the X register and
+; waiting for PPS pin to beocme low.
+; Note: the program that reads reported X values is not interested in actual value of X, but only when te value is
+; reported and the differences between two consecutive reported values i.e. hom many cpu clock ticks passes between 2
+; reported values.
+; The tight loops where the PPS pin is tested is 2 cycles long, so, with the clock divisor of 1 the precision is halp of
+; CPU speeed.
+
+.program gnss_pps
+
+.clock_div      1                       ; always run PIO on maximal speed
+.fifo           rx                      ; all 8 fifo location are used for RX-fifo
+.pio_version    1                       ; only RP2350
+
+public gns_pps:
+; the tight loop that checks PPS pin value once every 2 cycles. The loop exits if PPS signal is detected
+l_pps_low:
+.wrap_target
+    jmp     pin, l_report               ; if pin is set high exit loop and jump to push the current value of X
+    jmp     x--, l_pps_low              ; decrement X. Jump to pps_low_loop regardless of the value in X (ignore roll-over)
+.wrap
+; PPS pin is high report the value of X.
+l_report:
+    mov     isr, x                      ; move X to ISR so it ca be pushed to RX-fifo.
+    push    noblock                     ; push ISR
+; tight loop till PPS pin becomes low again
+l_pps_high:
+    jmp     x--, l_h1                   ; continue counting, jump ot lh1 regardless on X value
+l_h1:
+    jmp     pin, l_pps_high             ; stay in pps_high_loop as long as PPS is high
+    jmp     l_pps_low                   ; loop

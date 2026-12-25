@@ -1,0 +1,97 @@
+/*
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2022 Damir Maleničić
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ *
+ */
+;
+; @file
+;
+; @author: damir
+;
+; @date: 2024-01-07
+;
+; @brief The program debounces switches connected to consecutive pins.
+;
+; @details
+;
+; The number of switches it debounces is defined by `NO_PINS`. This constant is visible by the C/C++ application as
+; `debouncer_NO_PINS`.
+;
+; The program assumes that PIO clock division is set to make the program spend between 0.5 and 30ms between labels
+; `loop` and `done`. The debouncing loop is 32*7=224 cycles. Calculate the pio clock divider according your pico cpu
+; frequency.
+;
+; The program generates the interrupt when any of the monitored pins change state, and the new pins state becomes stable
+; (debounced). The new state is pushed to RX-FIFO, and the IRQ is generated. If multiple monitored pins change state
+; simultaneously, only one IRQ is generated. For PIO 0 the PIO0_IRQ_0 (7) is generated, and for PIO 1, the
+; PIO1_IRQ_0 (9) is generated.
+;
+; When PIO SM starts the first interrupt is generated to report the initial button state.
+;
+; X register holds the buttons state during the debouncing process
+; Y register has two roles:
+; - holds the current value of measured pins that can be compared with X to determine the change
+; - holds debouncing loop counter
+; ISR captures the state of pins. Its shift-out isolates monitored pins.
+; OSR is used as a scratch register that preserves the current loop counter when Y register changes between its roles.
+;   The state machine must be configured to have no output pins.
+;
+
+
+.program debouncer
+
+
+.define public  NO_PINS     4
+.define public  SHIFT_OUT   (32-NO_PINS)
+
+
+debounce:
+    ; get the current state of monitored pins
+    set     y,      31                  ; debounce loop counter
+    mov     isr,    pins                ; get pins state
+    in      null,   SHIFT_OUT           ; leave only `NO_PINS` bits in the ISR. It assumes ISR shifts to the left, and it is right padded with 0s.
+    mov     x,      isr                 ; X holds only bits we are interested in
+    ; the following loop detects if the current value is stable
+loop:
+    mov     osr,    y                   ; use OSR as a temporary storage
+    mov     isr,    pins                ; get current pins state
+    in      null,   SHIFT_OUT           ; leave only `NO_PINS` bits in the ISR. It assumes ISR shifts to the left, and it is right padded with 0s.
+    mov     y,      isr                 ; Y holds onlybits we are interested in
+    jmp     x!=y    debounce            ; if X!=Y, the state of monitored pins has changed and we have to start again the debouncing process
+    mov     y,      osr                 ; restore counter into Y register
+    jmp     y--     loop                ; repeat checking if the pins state is stable
+    ; if this point is reached we have a new stable value that can be reported to the application
+done:
+    mov     isr,    x                   ; load pins state into ISR to be pushed to RX-FIFO
+    push    block                       ; push pins state to RX-FIFO; block if full
+    irq     wait    0   rel             ; signal to the CPU that the pins state is ready to be read from RX-FIFO
+    ; at this point the application has processed the pushed value, and PIO program must wait for that value to change
+.wrap_target
+    mov     isr,    pins                ; get pin values
+    in      null,   SHIFT_OUT           ; leave only m bits in the ISR. It assumes ISR shifts to the left.
+    mov     y,      isr                 ; X holds only m bits we are interested in
+    jmp     x!=y    debounce            ; if X!=Y, the value has change so we should start the debouncing process again
+.wrap
+
+% c-sdk {
+
+%}
