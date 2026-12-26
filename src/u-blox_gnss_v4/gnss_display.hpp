@@ -1,7 +1,6 @@
 #pragma once
 
 #include "gnss_display_format.hpp"
-#include "pico/types.h"
 
 namespace gnss_display
 {
@@ -12,7 +11,7 @@ namespace gnss_display
      * Store and display a GNSS fix and its timestamp, then print the formatted position to stdout.
      * Latitude and longitude use 10^-7 degrees; altitude is in millimeters.
      */
-    void update(int32_t latitude, int32_t longitude, int32_t altitude, const Timestamp& timestamp);
+    void update(const gnss_navpvt::Position& position, const gnss_navpvt::Timestamp& timestamp);
 
     /** Advance the onboard RGB LED to its next color in the red-green-blue cycle. */
     void rotate_rgb_led();

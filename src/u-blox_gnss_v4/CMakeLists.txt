@@ -8,6 +8,7 @@ if (PICO_BOARD STREQUAL "pico2_w")
             gnss_display_format.cpp
             gnss_pps.cpp
             gnss_pps.pio
+            gnss_navpvt.cpp
     )
 
     pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
@@ -19,6 +20,7 @@ else ()
             gnss_display.cpp
             gnss_display_format.cpp
             gnss_pps.cpp
+            gnss_navpvt.cpp
     )
 
 endif ()

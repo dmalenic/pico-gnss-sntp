@@ -14,22 +14,6 @@
 
 namespace gnss_display
 {
-    // more information on time zone string:
-    // https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_431.html
-    // https://github.com/nayarsystems/posix_tz_db/
-    const char TZ_STRING[] = "CET-1CEST,M3.5.0,M10.5.0/3";
-    // Test Timezones ----
-    // const char TZ_STRING[] = "<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45";    // Pacific/Chatham
-    // const char TZ_STRING[] = "NZST-12NZDT,M9.5.0,M4.1.0/3";    // Pacific/Auckland
-    // const char TZ_STRING[] = "HST10HDT,M3.2.0,M11.1.0";        // America/Adak
-    // const char TZ_STRING[] = "ChST-10";     // Pacific/Guam
-    // const char TZ_STRING[] = "SST11";       // Pacific/Midway
-    // const char TZ_STRING[] = "<+11>-11";    // Pacific/Kosrae
-    // const char TZ_STRING[] = "<+12>-12";    // Pacific/Kwajalein
-    // const char TZ_STRING[] = "<+13>-13";    // Pacific/Tongatapu
-    // const char TZ_STRING[] = "<+14>-14";    // Pacific/Kiritimati
-    // ----
-
     namespace
     {
         enum RGB_led_wheel
@@ -47,7 +31,7 @@ namespace gnss_display
 
         typedef struct state
         {
-            Timestamp last_timestamp;
+            gnss_navpvt::Timestamp last_timestamp;
             std::string last_iso8601_text;
             std::string current_timezone;
             std::string last_latitude_text;
@@ -223,23 +207,23 @@ namespace gnss_display
         display.update(&graphics);
     }
 
-    void update(const int32_t latitude, const int32_t longitude, const int32_t altitude, const Timestamp& timestamp)
+    void update(const ::gnss_navpvt::Position& position, const gnss_navpvt::Timestamp& timestamp)
     {
         display_state.last_timestamp = timestamp;
         const auto iso = formatIso8601andTimezoneName(timestamp);
-        display_state.last_iso8601_text = std::get<0>(iso);
-        display_state.current_timezone = std::get<1>(iso);
-        display_state.last_latitude_text = formatLatitude(latitude);
-        display_state.last_longitude_text = formatLongitude(longitude);
-        display_state.last_altitude_text = formatAltitude(altitude);
+        display_state.last_iso8601_text = std::get < 0 > (iso);
+        display_state.current_timezone = std::get < 1 > (iso);
+        display_state.last_latitude_text = formatLatitude(position.latitude);
+        display_state.last_longitude_text = formatLongitude(position.longitude);
+        display_state.last_altitude_text = formatAltitude(position.altitude);
         redraw();
 
         printf("Raw Lat: %" PRIi32 " Long: %" PRIi32 " (degrees * 10^-7) Alt: %" PRIi32 " [mm] ",
-               latitude, longitude, altitude);
+               position.latitude, position.longitude, position.altitude);
         printf("\t;\tProcessed:\t%s %s %s\n",
-               formatLatitude(latitude).c_str(),
-               formatLongitude(longitude).c_str(),
-               formatAltitude(altitude).c_str());
+               formatLatitude(position.latitude).c_str(),
+               formatLongitude(position.longitude).c_str(),
+               formatAltitude(position.altitude).c_str());
     }
 
     void rotate_rgb_led()

@@ -18,22 +18,19 @@
 namespace gnss_pps
 {
 #if defined(CURRENT_TARGET_PICO2_W)
-    pps_record_t last_pps_record = {
-        .state = UNAVAILABLE,
-        .cpu_cycle_count_per_second = 0,
-        .pio_ticks_per_second = 0,
-        .last_pps_cycle_count = 0,
-        .last_pps_seconds = 0,
-    };
+    int32_t cpu_cycle_counter_core_diff;
+    pps_state_t pps_state;
+    pps_record_t pps_record[MAX_PPS_RECORDS] = {};
+    static uint32_t pps_record_idx = 0;
 
     namespace
     {
-        void init_pps_pio(gpio_pps_pio_handler_core2_t* pps_pio_handler);
+        void init_pps_pio(gpio_pps_pio_handler_core2_t * pps_pio_handler);
     }
 
-    void initialize(gpio_pps_pio_handler_core2_t* pps_pio_handler)
+    void initialize(gpio_pps_pio_handler_core2_t * pps_pio_handler)
 #else
-    void initialize(gpio_pps_irq_callback_t * callback)
+    void initialize(gpio_pps_irq_callback_t* callback)
 #endif
     {
         // initialize PPS pin
@@ -130,10 +127,12 @@ namespace gnss_pps
         {
             if (multicore_fifo_wready())
             {
-                multicore_fifo_push_blocking_inline(last_pps_record.last_pps_seconds);
+                multicore_fifo_push_blocking_inline(pps_record_idx);
+                pps_record_idx = (pps_record_idx + 1) % MAX_PPS_RECORDS;
                 return true;
             }
             printf("\nCore 1 is blocking multiprocessor FIFO.\n\n");
+            pps_state = UNAVAILABLE;
             return false;
         }
     }
@@ -141,7 +140,7 @@ namespace gnss_pps
     void core2_gnss_pps_pio_handler()
     {
         cycle_counter_start();
-        last_pps_record.cpu_cycle_counter_core_diff =
+        cpu_cycle_counter_core_diff =
             static_cast<int32_t>(cycle_counter_read()) - static_cast<int32_t>(multicore_fifo_pop_blocking_inline());
         const auto pio = reinterpret_cast<PIO>(multicore_fifo_pop_blocking());
         const auto pio_sm = static_cast<int>(multicore_fifo_pop_blocking());
@@ -151,22 +150,22 @@ namespace gnss_pps
             // initial counter values
             uint32_t prev_pio_ctr = pio_sm_get_blocking(pio, pio_sm);
             uint32_t prev_ccc = cycle_counter_read();
-            uint64_t prev_sec_since_boot = secs_since_boot();
+            uint64_t prev_sec_since_boot = time_us_64();
 
             // at least one PPS signal received since state was UNAVAILABLE
-            last_pps_record.state = STARTING;
+            pps_state = STARTING;
 
             while (true)
             {
                 static int32_t max_delta = 0;
                 const uint32_t curr_pio_ctr = pio_sm_get_blocking(pio, pio_sm);
                 const uint32_t curr_ccc = cycle_counter_read();
-                const uint64_t curr_sec_since_boot = secs_since_boot();
+                const uint64_t curr_sec_since_boot = time_us_64();
 
-                if (curr_sec_since_boot - prev_sec_since_boot >= 2)
+                if (curr_sec_since_boot - prev_sec_since_boot >= 1'200'000)
                 {
                     printf("\nSatellite signals too weak for GNSS module to generate accurate PPS signal.\n\n");
-                    last_pps_record.state = UNAVAILABLE;
+                    pps_state = UNAVAILABLE;
                     push_core2_state();
                 }
                 else
@@ -184,16 +183,15 @@ namespace gnss_pps
                     }
 
                     // at least two consecutive PPS signals have been received within the last 0.5-1.5 seconds
-                    last_pps_record = {
-                        .state = RUNNING,
+                    pps_state = RUNNING;
+                    pps_record[pps_record_idx] = {
                         .cpu_cycle_count_per_second = diff_ccc,
                         .pio_ticks_per_second = diff_pio,
                         .last_pps_cycle_count = curr_ccc,
-                        .last_pps_seconds = static_cast<uint32_t>(curr_sec_since_boot),
+                        .last_pps_us = static_cast<uint32_t>(curr_sec_since_boot),
                     };
                     if (!push_core2_state())
                     {
-                        last_pps_record.state = UNAVAILABLE;
                         break;
                     }
 

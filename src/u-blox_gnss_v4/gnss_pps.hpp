@@ -41,26 +41,26 @@ namespace gnss_pps
      */
     typedef struct pps_record
     {
-        /// difference between cpu cycle counters on core 1 and core 2 (set on core 2 start and never change)
-        int32_t cpu_cycle_counter_core_diff;
-        /// the state of PPS reception
-        pps_state_t state;
         /// the difference between two last CPU tick values (valid if state is RUNNING)
         uint32_t cpu_cycle_count_per_second;
         /// the difference between two last PIO tick values (valid if state is RUNNING)
         uint32_t pio_ticks_per_second;
         /// the cpu_cycle count when the last pps value is received (within 50 cpu cycles)
         uint32_t last_pps_cycle_count;
-        /// the last second since boot when the valid PPS signal has been received
-        uint32_t last_pps_seconds;
+        /// the cpu_cycle_count when the last GNSS NAVPVT message is received
+        uint32_t last_navpvt_cycle_count;
+        /// the last microsecond since boot when the valid PPS signal has been received
+        uint64_t last_pps_us;
+        /// the last microsecond since boot when the valid GNSS NAVPVT message has been received
+        uint64_t last_navpvt_us;
     } pps_record_t;
+    /// difference between cpu cycle counters on core 1 and core 2 (set on core 2 start and never change)
+    extern int32_t cpu_cycle_counter_core_diff;
+    /// the state of PPS reception
+    extern pps_state_t pps_state;
 
-    inline uint64_t secs_since_boot()
-    {
-        return (time_us_64() + 500000) / 1000000;
-    }
-
-    extern pps_record_t last_pps_record;
+    constexpr uint32_t MAX_PPS_RECORDS = 4;
+    extern pps_record_t pps_record[MAX_PPS_RECORDS];
 
 #else
     typedef void (gpio_pps_irq_callback_t)(uint gpio, uint32_t events);
@@ -107,6 +107,7 @@ namespace gnss_pps
     inline void cycle_counter_init()
     {
     }
+
     inline uint32_t cycle_counter_read() { return 0; }
 #endif
 }

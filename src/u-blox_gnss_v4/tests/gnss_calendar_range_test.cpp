@@ -16,9 +16,11 @@ namespace
     Timestamp timestamp(const int year, const int month, const int day, const int hour = 0, const int minute = 0,
                         const int second = 0, const int32_t nanosecond = 0)
     {
-        return {static_cast<uint16_t>(year), static_cast<uint8_t>(month), static_cast<uint8_t>(day),
-                static_cast<uint8_t>(hour), static_cast<uint8_t>(minute), static_cast<uint8_t>(second),
-                nanosecond, 0, static_cast<uint8_t>(VALID_DATE | VALID_TIME | VALID_FULLY_RESOLVED)};
+        return {
+            static_cast<uint16_t>(year), static_cast<uint8_t>(month), static_cast<uint8_t>(day),
+            static_cast<uint8_t>(hour), static_cast<uint8_t>(minute), static_cast<uint8_t>(second),
+            nanosecond, 0, static_cast<uint8_t>(VALID_DATE | VALID_TIME | VALID_FULLY_RESOLVED)
+        };
     }
 
     void assertDate(const NormalizedTimestamp& actual, const int year, const int month, const int day)
