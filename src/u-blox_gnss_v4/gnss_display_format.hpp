@@ -33,8 +33,9 @@ namespace gnss_display
                                                                       const char* gnuTimezoneString =
                                                                           gnss_navpvt::TZ_STRING);
 
-    /** Format the timestamp's local clock time as HH:MM:SS using TZ_STRING. */
-    std::string formatClock(const gnss_navpvt::Timestamp& timestamp);
+    /** Format the timestamp's local clock time as HH:MM:SS using the supplied POSIX timezone string. */
+    std::string formatClock(const gnss_navpvt::Timestamp& timestamp,
+                            const char* gnuTimezoneString = gnss_navpvt::TZ_STRING);
 
     /** Format a signed GNSS latitude value, in 10^-7 degrees, as degrees/minutes/seconds. */
     std::string formatLatitude(int32_t latitude);

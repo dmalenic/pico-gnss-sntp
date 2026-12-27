@@ -1,0 +1,13 @@
+#pragma once
+
+#include "lwip/dhcp.h"
+
+struct pbuf
+{
+    pbuf* next = nullptr;
+    void* payload = nullptr;
+    u16_t tot_len = 0;
+    u16_t len = 0;
+};
+
+extern "C" u16_t pbuf_copy_partial(const struct pbuf* pbuf, void* dataptr, u16_t length, u16_t offset);

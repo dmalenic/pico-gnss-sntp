@@ -1,0 +1,32 @@
+/* Copy the GNSS timing path and its code dependencies to RAM at startup. */
+*(EXCLUDE_FILE(
+    *libgcc.a:
+    *libc.a:lib_a-mem.o
+    *libm.a:
+    *gnss_pps.cpp.o
+    *gnss_navpvt.cpp.o
+    *u-blox_GNSS.cpp.o
+    *sfe_bus.cpp.o
+    *sfe_debug.cpp.o
+    *uart.c.o
+    *gpio.c.o
+    *pio.c.o
+    *multicore.c.o
+    *time.c.o
+    *timer.c.o
+    *pwm.c.o
+    /* *rgbled.cpp.o */
+    *irq.c.o
+    *claim.c.o
+    *sync.c.o
+    *critical_section.c.o
+    /* *panic.c.o */
+    *malloc.c.o
+    *new_delete.cpp.o
+    *mem_ops_aeabi.S.o
+    /* *printf.c.o */
+    /* *stdio.c.o */
+    *libg.a:*
+    *libstdc++.a:*
+    *libsupc++.a:*
+) .text*)

@@ -14,10 +14,10 @@ namespace gnss_navpvt
 
     constexpr uint8_t FIX_TYPE_NO_FIX = 0;
     constexpr uint8_t FIX_TYPE_DEAD_RECKONING_ONLY = 1;
-    constexpr uint8_t FIX_TYPE_2D = 2;  ///< Signal from only 3 SVs,  constant altitude assumed
+    constexpr uint8_t FIX_TYPE_2D = 2; ///< Signal from only 3 SVs,  constant altitude assumed
     constexpr uint8_t FIX_TYPE_3D = 3;
-    constexpr uint8_t FIX_TYPE_GNSS_DEAD_RECKONING_COMBINED = 4;    ///< GNSS + Dead reckoning
-    constexpr uint8_t FIX_TYPE_TIME_ONLY = 5;   ///< Time only fix (High precision devices)
+    constexpr uint8_t FIX_TYPE_GNSS_DEAD_RECKONING_COMBINED = 4; ///< GNSS + Dead reckoning
+    constexpr uint8_t FIX_TYPE_TIME_ONLY = 5; ///< Time only fix (High precision devices)
 
     /** A GNSS date and time in UTC, with the sub-second component in nanoseconds. */
     struct Timestamp
@@ -77,6 +77,9 @@ namespace gnss_navpvt
      * result is seconds east of UTC; null or invalid rules fall back to UTC.
      */
     NormalizedTimestamp normalizeTimestamp(const Timestamp& timestamp, const char* gnuTimezoneString = TZ_STRING);
+
+    /** Return whether the supplied string is a valid POSIX timezone accepted by normalizeTimestamp. */
+    bool isValidTimezoneString(const char* gnuTimezoneString);
 
     /**
      * Initialize SparkFun u-blox GNSS module for communicating using UBX messages over UART.

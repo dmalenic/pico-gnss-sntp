@@ -7,7 +7,7 @@ namespace gnss_pps
 {
     constexpr uint gnss_pps_pin = 2;
 
-#if defined(CURRENT_TARGET_PICO2_W)
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
     typedef void (gpio_pps_pio_handler_core2_t)();
     /**
      * Initialises core 2 to process PIO program output.
@@ -63,6 +63,12 @@ namespace gnss_pps
     extern pps_record_t pps_record[MAX_PPS_RECORDS];
 
 #else
+
+    /**
+     * PPS pin interrupt handler
+     */
+    void gpio_pps_irq_callback(const uint gpio, const uint32_t events);
+
     typedef void (gpio_pps_irq_callback_t)(uint gpio, uint32_t events);
     /**
      * Initializes PPS interrupt handling for the GNSS PPS GPIO pin.

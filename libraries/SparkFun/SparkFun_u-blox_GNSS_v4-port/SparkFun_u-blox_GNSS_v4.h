@@ -48,7 +48,7 @@ public:
             return false;
 
         setCommunicationBus(_serialBus);
-        return DevUBLOXGNSS::init(maxWait, assumeSuccess);
+        return init(maxWait, assumeSuccess);
     }
 
 private:

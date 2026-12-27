@@ -346,13 +346,18 @@ namespace gnss_navpvt
 
         // Pico uart0 TX=GP0 and RX=GP1 on RP2040 Pico boards.
         // Pico uart1 TX=GP8 and RX=GP9 on RP2040 Pico boards - needed if stdio is configured over uart0.
-        while (!gnss.begin(uart0, 38400, 0, 1))
+        bool rv = false;
+        for (int i = 0; !rv && i < 5; ++i)
         {
-            printf("u-blox GNSS module not detected. Retrying...");
-            sleep_ms(1000);
+            rv = gnss.begin(uart0, 38400, 0, 1);
+            if (!rv)
+            {
+                printf("u-blox GNSS module not detected. Retrying...");
+                sleep_ms(1000);
+            }
         }
 
-        bool rv = gnss.setUART1Output(COM_TYPE_UBX); //Set the UART1 port to output UBX only (turn off NMEA noise)
+        rv &= gnss.setUART1Output(COM_TYPE_UBX); //Set the UART1 port to output UBX only (turn off NMEA noise)
 
         // rv &= gnss.saveConfigSelective(VAL_CFG_SUBSEC_IOPORT); //Optional: save (only) the communications port settings to flash and BBR
 
@@ -434,5 +439,11 @@ namespace gnss_navpvt
         const bool daylight = isDaylightTime(timezone, utcSeconds, utcYear);
         const int offset = daylight ? timezone.daylightOffset : timezone.standardOffset;
         return timestampFromUnixSeconds(utcSeconds, millisecond, offset, timezone, daylight);
+    }
+
+    bool isValidTimezoneString(const char* gnuTimezoneString)
+    {
+        PosixTimezone timezone;
+        return parseTimezone(gnuTimezoneString, timezone);
     }
 }

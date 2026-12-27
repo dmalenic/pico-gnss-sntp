@@ -4,7 +4,6 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
-#include <cstdint>
 #include <cinttypes>
 
 namespace gnss_display
@@ -93,9 +92,9 @@ namespace gnss_display
         return rv;
     }
 
-    std::string formatClock(const Timestamp& timestamp)
+    std::string formatClock(const Timestamp& timestamp, const char* gnuTimezoneString)
     {
-        const NormalizedTimestamp time = normalizeTimestamp(timestamp);
+        const NormalizedTimestamp time = normalizeTimestamp(timestamp, gnuTimezoneString);
         char buffer[16];
         std::snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", time.hour, time.minute, time.second);
         return buffer;

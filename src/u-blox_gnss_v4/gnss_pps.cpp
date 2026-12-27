@@ -6,18 +6,17 @@
 
 #include <cstdint>
 #include <cinttypes>
-#include <complex>
 
 #include "gnss_display.hpp"
 
-#if defined(CURRENT_TARGET_PICO2_W)
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
 #include "gnss_pps.pio.h"
 #endif
 
 
 namespace gnss_pps
 {
-#if defined(CURRENT_TARGET_PICO2_W)
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
     int32_t cpu_cycle_counter_core_diff;
     pps_state_t pps_state;
     pps_record_t pps_record[MAX_PPS_RECORDS] = {};
@@ -39,7 +38,7 @@ namespace gnss_pps
         gpio_pull_down(gnss_pps_pin);
         gpio_set_input_hysteresis_enabled(gnss_pps_pin, true);
 
-#if defined(CURRENT_TARGET_PICO2_W)
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
         // initialize PPS PIO
         init_pps_pio(pps_pio_handler);
 #else
@@ -51,7 +50,7 @@ namespace gnss_pps
     }
 
 
-#if defined(CURRENT_TARGET_PICO2_W)
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
     namespace
     {
         void init_pps_pio(gpio_pps_pio_handler_core2_t* pps_pio_handler)
@@ -157,14 +156,12 @@ namespace gnss_pps
 
             while (true)
             {
-                static int32_t max_delta = 0;
                 const uint32_t curr_pio_ctr = pio_sm_get_blocking(pio, pio_sm);
                 const uint32_t curr_ccc = cycle_counter_read();
                 const uint64_t curr_sec_since_boot = time_us_64();
 
                 if (curr_sec_since_boot - prev_sec_since_boot >= 1'200'000)
                 {
-                    printf("\nSatellite signals too weak for GNSS module to generate accurate PPS signal.\n\n");
                     pps_state = UNAVAILABLE;
                     push_core2_state();
                 }
@@ -175,12 +172,6 @@ namespace gnss_pps
                     uint32_t diff_pio = prev_pio_ctr - curr_pio_ctr;
 
                     diff_pio = (diff_pio << 1) + 3;
-                    // PIO ticks happen every second cpu clock cycle plus 3 cycles data sending overhead.
-                    const auto delta = static_cast<int32_t>(diff_ccc - diff_pio);
-                    if (delta > max_delta)
-                    {
-                        max_delta = delta;
-                    }
 
                     // at least two consecutive PPS signals have been received within the last 0.5-1.5 seconds
                     pps_state = RUNNING;
@@ -192,18 +183,32 @@ namespace gnss_pps
                     };
                     if (!push_core2_state())
                     {
+                        pps_state = UNAVAILABLE;
                         break;
                     }
-
-                    // some statistics
-                    printf("difference PIO: %" PRIu32 "\tcycle counter: %" PRIu32 "\tdifference: %" PRIi32 "\t"
-                           "max difference: %" PRIi32 "\tprevious second: %llu\tcurrent second: %llu\n",
-                           diff_pio, diff_ccc, delta, max_delta, prev_sec_since_boot, curr_sec_since_boot);
                 }
                 // prepare for the next round
                 prev_ccc = curr_ccc;
                 prev_pio_ctr = curr_pio_ctr;
                 prev_sec_since_boot = curr_sec_since_boot;
+            }
+        }
+    }
+
+#else
+    /// The GPIO callback function to handle interrupts
+    void __not_in_flash_func(gpio_pps_irq_callback)(const uint gpio, const uint32_t events)
+    {
+        if (gpio == gnss_pps::gnss_pps_pin)
+        {
+            if (events == GPIO_IRQ_EDGE_RISE)
+            {
+                gnss_display::rotate_rgb_led();
+                // TODO: do something useful
+            }
+            else if (events == GPIO_IRQ_EDGE_FALL)
+            {
+                // TODO: do something else useful
             }
         }
     }

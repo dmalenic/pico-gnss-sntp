@@ -6,6 +6,11 @@
 #include "pico_display_28.hpp"
 #include "pico_graphics.hpp"
 #include "font8_data.hpp"
+#include "pico/platform.h"
+
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+#include "lwip_sntp_conn.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -32,6 +37,7 @@ namespace gnss_display
         typedef struct state
         {
             gnss_navpvt::Timestamp last_timestamp;
+            std::string timezone_string;
             std::string last_iso8601_text;
             std::string current_timezone;
             std::string last_latitude_text;
@@ -164,7 +170,7 @@ namespace gnss_display
             const int isoTextWidth = graphics.measure_text(display_state.last_iso8601_text, 2);
             drawTextLeft(display_state.current_timezone, DATE_TOP + DATE_HEIGHT, isoTextWidth, 2);
 
-            drawClock(formatClock(display_state.last_timestamp));
+            drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
 
             graphics.set_font(&font8);
             graphics.set_pen(display_state.current_pallet.gnss_info_color);
@@ -203,14 +209,27 @@ namespace gnss_display
         graphics.clear();
         graphics.set_pen(startup_info_color);
         graphics.set_font(&font8);
-        drawTextCentered("Waiting for GNSS...", 112, 2);
+    }
+
+    void show_module_init_status_msg(const char* message)
+    {
+        graphics.set_pen(background_color);
+        graphics.clear();
+        graphics.set_pen(startup_info_color);
+        graphics.set_font(&font8);
+        drawTextCentered(message, 112, 2);
         display.update(&graphics);
     }
 
     void update(const ::gnss_navpvt::Position& position, const gnss_navpvt::Timestamp& timestamp)
     {
         display_state.last_timestamp = timestamp;
-        const auto iso = formatIso8601andTimezoneName(timestamp);
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+        display_state.timezone_string = lwip_sntp::timezone_string();
+#else
+        display_state.timezone_string = gnss_navpvt::TZ_STRING;
+#endif
+        const auto iso = formatIso8601andTimezoneName(timestamp, display_state.timezone_string.c_str());
         display_state.last_iso8601_text = std::get < 0 > (iso);
         display_state.current_timezone = std::get < 1 > (iso);
         display_state.last_latitude_text = formatLatitude(position.latitude);
@@ -226,7 +245,7 @@ namespace gnss_display
                formatAltitude(position.altitude).c_str());
     }
 
-    void rotate_rgb_led()
+    void __not_in_flash_func(rotate_rgb_led)()
     {
         static RGB_led_wheel rgb_led_wheel = RED;
         switch (rgb_led_wheel)
