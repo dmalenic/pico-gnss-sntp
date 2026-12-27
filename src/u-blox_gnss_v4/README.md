@@ -12,12 +12,19 @@ precision; offset seconds are omitted, while their sign is preserved. An invalid
 the formatter falls back to UTC. This rule-based conversion does not use a timezone database, so historical timezone
 changes are not represented.
 
+On the Wi-Fi boards, if GNSS initialization fails, the demo starts the lwIP SNTP client and displays UTC time converted
+with the same timezone rules; GNSS operation is unchanged when the receiver is available. DHCP-provided NTP server
+option 42 takes precedence over the DNS fallback `pool.ntp.org`. The displayed clock remains unset until the first
+valid SNTP reply, then advances from the monotonic hardware timer between SNTP updates. lwIP's SNTP callbacks use
+32-bit Unix seconds, so the client clock cannot represent dates after the 2106 Unix-time rollover, even though the
+calendar conversion routines support later Gregorian years.
+
 `NormalizedTimestamp::dayOfWeek` reports the weekday of the normalized local date as a `DayOfWeek` enum (`Sunday`
 through `Saturday`, numbered 0 through 6).
 
 The demo executes ordinary application code from flash on all four Pico targets. The `gnss_pps.cpp` and
 `gnss_navpvt.cpp` code, the SparkFun GNSS/UART implementation, and the linked Pico SDK and C/C++ runtime dependencies
-used by the GNSS timing path are copied to RAM during startup. This placement uses the SDK's default linker layout and
+used by the GNSS timing path are copied to RAM during a startup. This placement uses the SDK's default linker layout and
 does not move the display or Wi-Fi application code into RAM. `tests/check_gnss_ram_placement.py` checks the resulting
 ELF/map placement after each board build.
 
@@ -30,10 +37,12 @@ python3 src/u-blox_gnss_v4/tests/check_gnss_ram_placement.py pico2_w build_pico2
 Connect the GNSS module to UART0 using TX GP0 and RX GP1: Pico GP0/TX to the module RX, Pico GP1/RX to the module TX,
 and connect ground. The demo uses USB for standard I/O.
 
-The display uses the existing ST7789 SPI configuration from the Pico Display 2.8 example. A standalone host formatting
-test can be run with:
+The display uses the existing ST7789 SPI configuration from the Pico Display 2.8 example. The standalone host
+calendar/SNTP test can be run with:
 
 ```sh
-g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/gnss_display_format.cpp src/u-blox_gnss_v4/tests/gnss_display_format_test.cpp -o build_pico2/gnss_display_format_test
-build_pico2/gnss_display_format_test
+g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/tests/gnss_calendar_range_test.cpp -o build_pico2/gnss_calendar_range_test
+build_pico2/gnss_calendar_range_test
+g++ -std=c++17 -Wall -Wextra -Werror -DCURRENT_TARGET_PICO_W -DWIFI_SSID=\\"host\\" -DWIFI_PASSWORD=\\"host\\" -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_sntp_conn.cpp src/u-blox_gnss_v4/tests/callendar_sntp_test.cpp -o build_pico2/callendar_sntp_test
+build_pico2/callendar_sntp_test
 ```

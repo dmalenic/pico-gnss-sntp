@@ -1,17 +1,12 @@
-#include "../gnss_display_format.hpp"
+#include "../callendar.hpp"
 
 #include <cassert>
 #include <cstdint>
 #include <ctime>
 
-namespace gnss_display
-{
-    const char TZ_STRING[] = "UTC0";
-}
-
 namespace
 {
-    using namespace gnss_display;
+    using namespace callendar;
 
     Timestamp timestamp(const int year, const int month, const int day, const int hour = 0, const int minute = 0,
                         const int second = 0, const int32_t nanosecond = 0)
@@ -19,7 +14,7 @@ namespace
         return {
             static_cast<uint16_t>(year), static_cast<uint8_t>(month), static_cast<uint8_t>(day),
             static_cast<uint8_t>(hour), static_cast<uint8_t>(minute), static_cast<uint8_t>(second),
-            nanosecond, 0, static_cast<uint8_t>(VALID_DATE | VALID_TIME | VALID_FULLY_RESOLVED)
+            nanosecond, static_cast<uint8_t>(VALID_DATE | VALID_TIME | VALID_FULLY_RESOLVED), 0
         };
     }
 
@@ -51,6 +46,12 @@ namespace
                 assertDate(actual, year, month, day);
                 assert(actual.dayOfWeek == static_cast<DayOfWeek>(expected.tm_wday));
                 assert(actual.hour == 0 && actual.minute == 0 && actual.second == 0);
+
+                Timestamp converted{};
+                assert(timestampFromUnixTime(static_cast<uint64_t>(epochSeconds), 123456, &converted));
+                assert(converted.year == year && converted.month == month && converted.day == day);
+                assert(converted.hour == 0 && converted.minute == 0 && converted.second == 0);
+                assert(converted.nanosecond == 123456000);
             }
         }
     }
@@ -69,7 +70,7 @@ namespace
     {
         const NormalizedTimestamp timezoneRollover = normalizeTimestamp(timestamp(2020, 1, 1), "EST5");
         assertDate(timezoneRollover, 2019, 12, 31);
-        assert(timezoneRollover.hour == 19 && timezoneRollover.UTCoffset == -18000);
+        assert(timezoneRollover.hour == 19 && timezoneRollover.utc_offset == -18000);
         assert(timezoneRollover.dayOfWeek == DayOfWeek::Tuesday);
 
         const NormalizedTimestamp negativeFraction =
@@ -92,25 +93,25 @@ namespace
             normalizeTimestamp(timestamp(2020, 3, 8, 6, 59, 59), eastern);
         const NormalizedTimestamp springAfter = normalizeTimestamp(timestamp(2020, 3, 8, 7, 0, 0), eastern);
         assert(springBefore.hour == 1 && springBefore.minute == 59 && springBefore.second == 59);
-        assert(springBefore.UTCoffset == -18000 && springBefore.CurrentTZ == "EST");
+        assert(springBefore.utc_offset == -18000 && springBefore.CurrentTZ == "EST");
         assert(springAfter.hour == 3 && springAfter.minute == 0 && springAfter.second == 0);
-        assert(springAfter.UTCoffset == -14400 && springAfter.CurrentTZ == "EDT");
+        assert(springAfter.utc_offset == -14400 && springAfter.CurrentTZ == "EDT");
 
         const NormalizedTimestamp fallBefore =
             normalizeTimestamp(timestamp(2020, 11, 1, 5, 59, 59), eastern);
         const NormalizedTimestamp fallAfter = normalizeTimestamp(timestamp(2020, 11, 1, 6, 0, 0), eastern);
         assert(fallBefore.hour == 1 && fallBefore.minute == 59 && fallBefore.second == 59);
-        assert(fallBefore.UTCoffset == -14400 && fallBefore.CurrentTZ == "EDT");
+        assert(fallBefore.utc_offset == -14400 && fallBefore.CurrentTZ == "EDT");
         assert(fallAfter.hour == 1 && fallAfter.minute == 0 && fallAfter.second == 0);
-        assert(fallAfter.UTCoffset == -18000 && fallAfter.CurrentTZ == "EST");
+        assert(fallAfter.utc_offset == -18000 && fallAfter.CurrentTZ == "EST");
 
         const NormalizedTimestamp futureSummer =
             normalizeTimestamp(timestamp(3020, 7, 1, 12), eastern);
-        assert(futureSummer.UTCoffset == -14400 && futureSummer.CurrentTZ == "EDT");
+        assert(futureSummer.utc_offset == -14400 && futureSummer.CurrentTZ == "EDT");
 
         const NormalizedTimestamp southernSummer = normalizeTimestamp(
             timestamp(2020, 1, 15, 12), "AEST-10AEDT-11,M10.1.0,M4.1.0/3");
-        assert(southernSummer.hour == 23 && southernSummer.UTCoffset == 39600);
+        assert(southernSummer.hour == 23 && southernSummer.utc_offset == 39600);
         assert(southernSummer.CurrentTZ == "AEDT");
     }
 }

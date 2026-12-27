@@ -161,7 +161,7 @@ def main():
 
     required_ram.append("__wrap_memcpy" if args.board in ("pico", "pico_w") else "memcpy")
 
-    if args.board == "pico2_w":
+    if args.board in ("pico2", "pico2_w"):
         required_ram.extend((
             "gnss_pps::core2_gnss_pps_pio_handler()",
             "pio_sm_init",

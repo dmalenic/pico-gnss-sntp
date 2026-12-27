@@ -13,10 +13,11 @@
 
 // If we use SNTP we should increase the number of LWIP system timeouts by one
 #define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL+1)
+#define LWIP_DHCP_GET_NTP_SRV       1
+#define LWIP_DHCP_MAX_NTP_SERVERS   1
 #define SNTP_MAX_SERVERS            LWIP_DHCP_MAX_NTP_SERVERS
 #define SNTP_GET_SERVERS_FROM_DHCP  LWIP_DHCP_GET_NTP_SRV
 #define SNTP_SERVER_DNS             1
-#define SNTP_SERVER_ADDRESS         "pool.ntp.org"
 // show debug information from the lwIP/SNTP application
 #define SNTP_DEBUG                  LWIP_DBG_ON
 #define SNTP_PORT                   LWIP_IANA_PORT_SNTP
@@ -40,10 +41,16 @@
 #define SNTP_GET_SYSTEM_TIME(sec, us)  sntp_get_system_time_us(&(sec), &(us))
 #define SNTP_SET_SYSTEM_TIME_US(sec, us)   sntp_set_system_time_us(sec, us)
 
-//* declare our callback functions (the implementations are in ntp_system_time.c)
+#if defined __cplusplus
+extern "C" {
+#endif
+//* declare our callback functions (implemented in lwip_sntp_conn.cpp)
 #include "stdint.h"
 void sntp_set_system_time_us(uint32_t sec, uint32_t us);
 void sntp_get_system_time_us(uint32_t *sec_ptr, uint32_t *us_ptr);
+#if defined __cplusplus
+}
+#endif
 
 
 #endif /* USER_DEFINED_HDR_LWIPOPTS_H */

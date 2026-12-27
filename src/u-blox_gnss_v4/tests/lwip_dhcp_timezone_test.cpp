@@ -123,26 +123,6 @@ namespace
     }
 }
 
-namespace gnss_navpvt
-{
-    const char TZ_STRING[] = "CET-1CEST,M3.5.0,M10.5.0/3";
-
-    bool isValidTimezoneString(const char* timezone)
-    {
-        return timezone != nullptr &&
-            (std::strcmp(timezone, "UTC0") == 0 || std::strcmp(timezone, "EST5") == 0 ||
-             std::strcmp(timezone, "EST5EDT,M3.2.0,M11.1.0") == 0);
-    }
-
-    NormalizedTimestamp normalizeTimestamp(const Timestamp& timestamp, const char* timezone)
-    {
-        if (std::strcmp(timezone, "EST5") == 0)
-            return {2023, 12, 31, 19, 0, 0, 0, -18000, "EST", "", "EST", DayOfWeek::Sunday};
-        return {timestamp.year, timestamp.month, timestamp.day, timestamp.hour, timestamp.minute,
-                timestamp.second, 0, 0, "UTC", "", "UTC", DayOfWeek::Monday};
-    }
-}
-
 extern "C" u16_t pbuf_copy_partial(const struct pbuf* pbuf, void* dataptr, const u16_t length,
                                    const u16_t offset)
 {

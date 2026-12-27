@@ -9,14 +9,48 @@
 
 #include "gnss_display.hpp"
 
-#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
 #include "gnss_pps.pio.h"
-#endif
+#include "hardware/clocks.h"
 
 
 namespace gnss_pps
 {
+
+    static uint32_t frequency_count_hz;
+
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
+
+#define DEMCR      (*(volatile uint32_t *)0xE000EDFCu)
+#define DWT_CTRL   (*(volatile uint32_t *)0xE0001000u)
+
+    /**
+     * Starts cpu cycle counter
+     *
+     * It is not available on RP2040 and enables cpu cycle counter only for a core on which it is executed.
+     */
+    static void cycle_counter_start()
+    {
+        DEMCR |= (1u << 24); // Enable trace
+        DWT_CTRL |= 1u; // Enable cycle counter
+    }
+
+#else
+
+    static uint32_t cpu_clock_mhz;
+#include <hardware/clocks.h>
+
+    static void cycle_counter_start()
+    {
+        cpu_clock_mhz = frequency_count_hz / 1000000;
+    }
+
+    uint32_t cycle_counter_read()
+    {
+        return time_us_32() * cpu_clock_mhz;
+    }
+#endif
+
+    critical_section_t critical_section_pps_record;
     int32_t cpu_cycle_counter_core_diff;
     pps_state_t pps_state;
     pps_record_t pps_record[MAX_PPS_RECORDS] = {};
@@ -28,9 +62,6 @@ namespace gnss_pps
     }
 
     void initialize(gpio_pps_pio_handler_core2_t * pps_pio_handler)
-#else
-    void initialize(gpio_pps_irq_callback_t* callback)
-#endif
     {
         // initialize PPS pin
         gpio_init(gnss_pps_pin);
@@ -38,24 +69,25 @@ namespace gnss_pps
         gpio_pull_down(gnss_pps_pin);
         gpio_set_input_hysteresis_enabled(gnss_pps_pin, true);
 
-#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
+        frequency_count_hz = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_SYS) * 1000;
+        critical_section_init(&critical_section_pps_record);
+
         // initialize PPS PIO
         init_pps_pio(pps_pio_handler);
-#else
-
-        // Enable interrupts for the GPIO pin. Note: Currently the GPIO parameter is ignored,
-        // and this callback will be called for any enabled GPIO IRQ on any pin
-        gpio_set_irq_enabled_with_callback(gnss_pps_pin, GPIO_IRQ_EDGE_RISE, true, callback); //#warning "Using Pico"
-#endif
     }
 
 
-#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
+    uint32_t get_cpu_frequency_hz()
+    {
+        return frequency_count_hz;
+    }
+
+
     namespace
     {
         void init_pps_pio(gpio_pps_pio_handler_core2_t* pps_pio_handler)
         {
-            printf("Initializing PIO PPS\n");
+            printf("{ event: \"Initializing PIO PPS\" }\n");
             int pio_sm, pio_offset;
             PIO pio;
 
@@ -71,7 +103,7 @@ namespace gnss_pps
                 // try pio1
                 if (pio_sm >= 0)
                 {
-                    pio_claim_unused_sm(pio0, pio_sm);
+                    pio_sm_unclaim(pio0, pio_sm);   // unclaim pio0 if it has been claimed
                 }
                 if (pio_sm = pio_claim_unused_sm(pio1, false); pio_sm >= 0 && pio_can_add_program(
                     pio1, &gnss_pps_program))
@@ -79,12 +111,13 @@ namespace gnss_pps
                     pio_offset = pio_add_program(pio1, &gnss_pps_program);
                     pio = pio1;
                 }
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
                 else
                 {
-                    // try pio2
+                    // try pio2 (available only on Pico 2 or Pico 2W)
                     if (pio_sm >= 0)
                     {
-                        pio_claim_unused_sm(pio1, pio_sm);
+                        pio_sm_unclaim(pio1, pio_sm);   // unclaim pio1 if it has been claimed
                     }
                     if (pio_sm = pio_claim_unused_sm(pio2, false); pio_sm >= 0 && pio_can_add_program(
                         pio2, &gnss_pps_program))
@@ -92,13 +125,16 @@ namespace gnss_pps
                         pio_offset = pio_add_program(pio2, &gnss_pps_program);
                         pio = pio2;
                     }
+#endif
                     else
                     {
-                        panic("Can not find free PIO state machine able to hold GNSS_PPS PIO program");
+                        panic("{ panic: \"Can not find free PIO state machine able to hold GNSS_PPS PIO program.\" }");
                     }
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
                 }
+#endif
             }
-            printf("Loaded GNSS_PPS PIO program to %s, state machine %d, offset %d",
+            printf(R"({ event: "Loaded GNSS_PPS PIO program", pio: "%s", state_machine: %d, offset: %d }\n)",
                    pio == pio0 ? "pio0" : pio == pio1 ? "pio1" : "pio2", pio_sm, pio_offset);
 
             // configure PIO state machine
@@ -119,7 +155,7 @@ namespace gnss_pps
             // push pio and sm information
             multicore_fifo_push_blocking_inline(reinterpret_cast<uint32_t>(pio));
             multicore_fifo_push_blocking_inline(static_cast<uint32_t>(pio_sm));
-            printf("Started PPS PIO monitoring on core 2\n");
+            printf("{ event: \"Started PPS PIO monitoring on core 2\" }\n");
         }
 
         bool push_core2_state()
@@ -130,7 +166,6 @@ namespace gnss_pps
                 pps_record_idx = (pps_record_idx + 1) % MAX_PPS_RECORDS;
                 return true;
             }
-            printf("\nCore 1 is blocking multiprocessor FIFO.\n\n");
             pps_state = UNAVAILABLE;
             return false;
         }
@@ -163,7 +198,6 @@ namespace gnss_pps
                 if (curr_sec_since_boot - prev_sec_since_boot >= 1'200'000)
                 {
                     pps_state = UNAVAILABLE;
-                    push_core2_state();
                 }
                 else
                 {
@@ -175,12 +209,12 @@ namespace gnss_pps
 
                     // at least two consecutive PPS signals have been received within the last 0.5-1.5 seconds
                     pps_state = RUNNING;
-                    pps_record[pps_record_idx] = {
-                        .cpu_cycle_count_per_second = diff_ccc,
-                        .pio_ticks_per_second = diff_pio,
-                        .last_pps_cycle_count = curr_ccc,
-                        .last_pps_us = static_cast<uint32_t>(curr_sec_since_boot),
-                    };
+                    critical_section_enter_blocking(&critical_section_pps_record);
+                    pps_record[pps_record_idx].pio_ticks_per_second = diff_pio;
+                    pps_record[pps_record_idx].cpu_cycle_count_per_second = diff_ccc;
+                    pps_record[pps_record_idx].last_pps_cycle_count = curr_ccc;
+                    pps_record[pps_record_idx].last_pps_us = static_cast<uint32_t>(curr_sec_since_boot);
+                    critical_section_exit(&critical_section_pps_record);
                     if (!push_core2_state())
                     {
                         pps_state = UNAVAILABLE;
@@ -195,22 +229,4 @@ namespace gnss_pps
         }
     }
 
-#else
-    /// The GPIO callback function to handle interrupts
-    void __not_in_flash_func(gpio_pps_irq_callback)(const uint gpio, const uint32_t events)
-    {
-        if (gpio == gnss_pps::gnss_pps_pin)
-        {
-            if (events == GPIO_IRQ_EDGE_RISE)
-            {
-                gnss_display::rotate_rgb_led();
-                // TODO: do something useful
-            }
-            else if (events == GPIO_IRQ_EDGE_FALL)
-            {
-                // TODO: do something else useful
-            }
-        }
-    }
-#endif
 }

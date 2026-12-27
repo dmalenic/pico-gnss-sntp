@@ -1985,7 +1985,7 @@ void DevUBLOXGNSS::addToChecksum(uint8_t incoming)
 }
 
 // Given a packet and payload, send everything including CRC bytes via I2C port
-sfe_ublox_status_e DevUBLOXGNSS::sendCommand(ubxPacket* outgoingUBX, uint16_t maxWait, bool expectACKonly)
+sfe_ublox_status_e DevUBLOXGNSS::sendCommand(ubxPacket* outgoingUBX, const uint16_t maxWait, const bool expectACKonly)
 {
     if (!lock())
         return SFE_UBLOX_STATUS_FAIL;
@@ -2158,7 +2158,7 @@ void DevUBLOXGNSS::printPacket(const ubxPacket* packet, const bool alwaysPrintPa
 }
 
 // When messages from the class CFG are sent to the receiver, the receiver will send an "acknowledge"(UBX - ACK - ACK) or a
-//"not acknowledge"(UBX-ACK-NAK) message back to the sender, depending on whether or not the message was processed correctly.
+// "not acknowledge"(UBX-ACK-NAK) message back to the sender, depending on whether the message was processed correctly.
 // Some messages from other classes also use the same acknowledgement mechanism.
 
 // When we poll or get a setting, we will receive _both_ a config packet and an ACK
@@ -2188,21 +2188,21 @@ void DevUBLOXGNSS::printPacket(const ubxPacket* packet, const bool alwaysPrintPa
 // Returns SFE_UBLOX_STATUS_TIMEOUT if we timed out
 // Returns SFE_UBLOX_STATUS_DATA_OVERWRITTEN if we got an ACK and a valid packetCfg but that the packetCfg has been
 //  or is currently being overwritten (remember that Serial data can arrive very slowly)
-sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint8_t requestedClass, uint8_t requestedID,
-                                                    uint16_t maxTime)
+sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, const uint8_t requestedClass,
+                                                    const uint8_t requestedID, const uint16_t maxTime)
 {
-    outgoingUBX->valid = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     // This will go VALID (or NOT_VALID) when we receive a response to the packet we sent
+    outgoingUBX->valid = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetAck.valid = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetBuf.valid = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetAuto.valid = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
-    outgoingUBX->classAndIDmatch = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     // This will go VALID (or NOT_VALID) when we receive a packet that matches the requested class and ID
+    outgoingUBX->classAndIDmatch = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetAck.classAndIDmatch = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetBuf.classAndIDmatch = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
     packetAuto.classAndIDmatch = SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED;
 
-    unsigned long startTime = sfe_millis();
+    const unsigned long startTime = sfe_millis();
     while ((sfe_millis() - startTime) < static_cast<unsigned long>(maxTime))
     {
         if (checkUbloxInternal(outgoingUBX, requestedClass, requestedID) == true)
@@ -2226,7 +2226,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
             // then outgoingUBX->classAndIDmatch will be NOT_DEFINED and the packetAck.classAndIDmatch will VALID.
             // We should not check outgoingUBX->valid, outgoingUBX->cls or outgoingUBX->id
             // as these may have been changed by an automatic packet.
-            else if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED) && (packetAck.
+            if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED) && (packetAck.
                 classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID))
             {
                 debugPrint("waitForACKResponse: no data and valid ACK after ");
@@ -2237,12 +2237,12 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
 
             // If both the outgoingUBX->classAndIDmatch and packetAck.classAndIDmatch are VALID
             // but the outgoingUBX->cls or ID no longer match then we can be confident that we had
-            // valid data but it has been or is currently being overwritten by an automatic packet (e.g. PVT).
+            // valid data, but it has been or is currently being overwritten by an automatic packet (e.g. PVT).
             // If (e.g.) a PVT packet is _being_ received: outgoingUBX->valid will be NOT_DEFINED
             // If (e.g.) a PVT packet _has been_ received: outgoingUBX->valid will be VALID (or just possibly NOT_VALID)
             // So we cannot use outgoingUBX->valid as part of this check.
             // Note: the addition of packetBuf should make this check redundant!
-            else if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
+            if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
                 SFE_UBLOX_PACKET_VALIDITY_VALID) && ((outgoingUBX->cls != requestedClass) || (outgoingUBX->id !=
                 requestedID)))
             {
@@ -2254,7 +2254,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
 
             // If packetAck.classAndIDmatch is VALID but both outgoingUBX->valid and outgoingUBX->classAndIDmatch
             // are NOT_VALID then we can be confident we have had a checksum failure on the data packet
-            else if ((packetAck.classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (outgoingUBX->classAndIDmatch ==
+            if ((packetAck.classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (outgoingUBX->classAndIDmatch ==
                 SFE_UBLOX_PACKET_VALIDITY_NOT_VALID) && (outgoingUBX->valid == SFE_UBLOX_PACKET_VALIDITY_NOT_VALID))
             {
                 debugPrint("waitForACKResponse: CRC failed after ");
@@ -2270,7 +2270,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
             // So I think this is telling us we need a special state for packetAck.classAndIDmatch to tell us
             // the packet was definitely NACK'd otherwise we are possibly just guessing...
             // Note: the addition of packetBuf changes the logic of this, but we'll leave the code as is for now.
-            else if (packetAck.classAndIDmatch == SFE_UBLOX_PACKET_NOTACKNOWLEDGED)
+            if (packetAck.classAndIDmatch == SFE_UBLOX_PACKET_NOTACKNOWLEDGED)
             {
                 debugPrint("waitForACKResponse: data was NOTACKNOWLEDGED (NACK) after ");
                 debugPrint(sfe_millis() - startTime);
@@ -2281,7 +2281,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
             // If the outgoingUBX->classAndIDmatch is VALID but the packetAck.classAndIDmatch is NOT_VALID
             // then the ack probably had a checksum error. We will take a gamble and return DATA_RECEIVED.
             // If we were playing safe, we should return FAIL instead
-            else if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
+            if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
                 SFE_UBLOX_PACKET_VALIDITY_NOT_VALID) && (outgoingUBX->valid == SFE_UBLOX_PACKET_VALIDITY_VALID) && (
                 outgoingUBX->cls == requestedClass) && (outgoingUBX->id == requestedID))
             {
@@ -2293,7 +2293,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
 
             // If the outgoingUBX->classAndIDmatch is NOT_VALID and the packetAck.classAndIDmatch is NOT_VALID
             // then we return a FAIL. This must be a double checksum failure?
-            else if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_NOT_VALID) && (packetAck.classAndIDmatch
+            if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_NOT_VALID) && (packetAck.classAndIDmatch
                 == SFE_UBLOX_PACKET_VALIDITY_NOT_VALID))
             {
                 debugPrint("waitForACKResponse: INVALID data and INVALID ACK received after ");
@@ -2304,7 +2304,7 @@ sfe_ublox_status_e DevUBLOXGNSS::waitForACKResponse(ubxPacket* outgoingUBX, uint
 
             // If the outgoingUBX->classAndIDmatch is VALID and the packetAck.classAndIDmatch is NOT_DEFINED
             // then the ACK has not yet been received and we should keep waiting for it
-            else if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
+            if ((outgoingUBX->classAndIDmatch == SFE_UBLOX_PACKET_VALIDITY_VALID) && (packetAck.classAndIDmatch ==
                 SFE_UBLOX_PACKET_VALIDITY_NOT_DEFINED))
             {
                 //   debugPrint("waitForACKResponse: valid data after ");
@@ -5925,7 +5925,7 @@ sfe_ublox_status_e DevUBLOXGNSS::getVal(uint32_t key, const uint8_t layer, const
 
     // Send VALGET command with this key
 
-    sfe_ublox_status_e retVal = sendCommand(&packetCfg, maxWait);
+    const sfe_ublox_status_e retVal = sendCommand(&packetCfg, maxWait);
     debugPrint("getVal: sendCommand returned: ");
     debugPrintln(statusString(retVal));
 
@@ -5943,7 +5943,7 @@ sfe_ublox_status_e DevUBLOXGNSS::getVal(uint32_t key, const uint8_t layer, const
 // Configuration of modern u-blox modules is now done via getVal/setVal/delVal, ie protocol v27 and above found on ZED-F9P
 bool DevUBLOXGNSS::extractVal8(const uint32_t key, uint8_t* val, const uint8_t layer, const uint16_t maxWait)
 {
-    bool result = getVal(key, layer, maxWait) == SFE_UBLOX_STATUS_DATA_RECEIVED;
+    const bool result = getVal(key, layer, maxWait) == SFE_UBLOX_STATUS_DATA_RECEIVED;
     if (result)
         *val = extractByte(&packetCfg, 8);
     return result;
@@ -5979,7 +5979,7 @@ uint16_t DevUBLOXGNSS::extractVal16(const uint32_t key, const uint8_t layer, con
     return result;
 }
 
-bool DevUBLOXGNSS::getValSigned16(uint32_t key, int16_t* val, const uint8_t layer, const uint16_t maxWait)
+bool DevUBLOXGNSS::getValSigned16(const uint32_t key, int16_t* val, const uint8_t layer, const uint16_t maxWait)
 {
     const bool result = getVal(key, layer, maxWait) == SFE_UBLOX_STATUS_DATA_RECEIVED;
     if (result)
@@ -6452,8 +6452,8 @@ uint8_t DevUBLOXGNSS::extractCfgValueSizeBytes(const uint32_t key)
 //   2. If setVal8 fails: read back the actual rate with getVal8 (ground truth)
 //   3. If both fail (e.g. I2C buffer congestion): flags reflect the intended state,
 //      preventing the silent-failure mode where getNAVPVT() etc. return false forever
-bool DevUBLOXGNSS::setAutoMsgRateVal(uint32_t key, uint8_t rate, bool implicitUpdate, ubxAutomaticFlags& flags,
-                                     const uint8_t layer, const uint16_t maxWait)
+bool DevUBLOXGNSS::setAutoMsgRateVal(const uint32_t key, const uint8_t rate, const bool implicitUpdate,
+                                     ubxAutomaticFlags& flags, const uint8_t layer, const uint16_t maxWait)
 {
     bool ok = setVal8(key, rate, layer, maxWait);
     if (ok)
@@ -6571,13 +6571,13 @@ bool DevUBLOXGNSS::setAutoUBX(const char* Class, const char* ID, bool enabled, b
     return setAutoUBXrate(Class, ID, enabled ? 1 : 0, implicitUpdate, layer, maxWait);
 }
 
-bool DevUBLOXGNSS::setAutoUBX(uint8_t Class, uint8_t ID, bool enabled, bool implicitUpdate, const uint8_t layer,
-                              const uint16_t maxWait)
+bool DevUBLOXGNSS::setAutoUBX(const uint8_t Class, const uint8_t ID, const bool enabled, const bool implicitUpdate,
+                              const uint8_t layer, const uint16_t maxWait)
 {
     return setAutoUBXrate(Class, ID, enabled ? 1 : 0, implicitUpdate, layer, maxWait);
 }
 
-bool DevUBLOXGNSS::setAutoUBXrate(const char* Class, const char* ID, uint8_t rate, bool implicitUpdate,
+bool DevUBLOXGNSS::setAutoUBXrate(const char* Class, const char* ID, const uint8_t rate, const bool implicitUpdate,
                                   const uint8_t layer, const uint16_t maxWait)
 {
     if (ubxMessage* msg = ubxMessages.findByName(Class, ID))
@@ -6586,8 +6586,8 @@ bool DevUBLOXGNSS::setAutoUBXrate(const char* Class, const char* ID, uint8_t rat
     return false;
 }
 
-bool DevUBLOXGNSS::setAutoUBXrate(uint8_t Class, uint8_t ID, uint8_t rate, bool implicitUpdate, const uint8_t layer,
-                                  const uint16_t maxWait)
+bool DevUBLOXGNSS::setAutoUBXrate(const uint8_t Class, const uint8_t ID, uint8_t rate, const bool implicitUpdate,
+                                  const uint8_t layer, const uint16_t maxWait)
 {
     if (ubxMessages.initStorage(Class, ID) != SFE_UBLOX_STATUS_SUCCESS)
         // Only attempt this if RAM allocation was successful

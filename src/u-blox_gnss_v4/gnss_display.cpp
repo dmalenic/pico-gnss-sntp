@@ -9,7 +9,7 @@
 #include "pico/platform.h"
 
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
-#include "lwip_sntp_conn.hpp"
+#include "lwip_sntp_client_conn.hpp"
 #endif
 
 #include <algorithm>
@@ -44,6 +44,7 @@ namespace gnss_display
             std::string last_longitude_text;
             std::string last_altitude_text;
             pallet_t current_pallet;
+            bool position_valid = false;
         } display_state_t;
     }
 
@@ -172,22 +173,25 @@ namespace gnss_display
 
             drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
 
-            graphics.set_font(&font8);
-            graphics.set_pen(display_state.current_pallet.gnss_info_color);
-            const int positionWidth = std::max({
-                graphics.measure_text(display_state.last_latitude_text, 2),
-                graphics.measure_text(display_state.last_longitude_text, 2),
-                graphics.measure_text(display_state.last_altitude_text, 2)
-            });
-            // const int positionLeft = (DISPLAY_WIDTH - positionWidth) / 2;
-            drawTextLeft(display_state.last_latitude_text, POSITION_TOP, positionWidth, 2);
-            // graphics.text(display_state.last_latitude_text, Point(positionLeft, POSITION_TOP), DISPLAY_WIDTH, 2);
-            drawTextLeft(display_state.last_longitude_text, POSITION_TOP + POSITION_LINE_HEIGHT, positionWidth, 2);
-            // graphics.text(display_state.last_longitude_text, Point(positionLeft, POSITION_TOP + POSITION_LINE_HEIGHT),
-            //               DISPLAY_WIDTH, 2);
-            drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth, 2);
-            // graphics.text(display_state.last_altitude_text,
-            //               Point(positionLeft, POSITION_TOP + 2 * POSITION_LINE_HEIGHT), DISPLAY_WIDTH, 2);
+            if (display_state.position_valid)
+            {
+                graphics.set_font(&font8);
+                graphics.set_pen(display_state.current_pallet.gnss_info_color);
+                const int positionWidth = std::max({
+                    graphics.measure_text(display_state.last_latitude_text, 2),
+                    graphics.measure_text(display_state.last_longitude_text, 2),
+                    graphics.measure_text(display_state.last_altitude_text, 2)
+                });
+                // const int positionLeft = (DISPLAY_WIDTH - positionWidth) / 2;
+                drawTextLeft(display_state.last_latitude_text, POSITION_TOP, positionWidth, 2);
+                // graphics.text(display_state.last_latitude_text, Point(positionLeft, POSITION_TOP), DISPLAY_WIDTH, 2);
+                drawTextLeft(display_state.last_longitude_text, POSITION_TOP + POSITION_LINE_HEIGHT, positionWidth, 2);
+                // graphics.text(display_state.last_longitude_text, Point(positionLeft, POSITION_TOP + POSITION_LINE_HEIGHT),
+                //               DISPLAY_WIDTH, 2);
+                drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth, 2);
+                // graphics.text(display_state.last_altitude_text,
+                //               Point(positionLeft, POSITION_TOP + 2 * POSITION_LINE_HEIGHT), DISPLAY_WIDTH, 2);
+            }
 
             display.update(&graphics);
         }
@@ -225,24 +229,21 @@ namespace gnss_display
     {
         display_state.last_timestamp = timestamp;
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
-        display_state.timezone_string = lwip_sntp::timezone_string();
+        display_state.timezone_string = lwip_sntp_cli::timezone_string();
 #else
         display_state.timezone_string = gnss_navpvt::TZ_STRING;
 #endif
         const auto iso = formatIso8601andTimezoneName(timestamp, display_state.timezone_string.c_str());
         display_state.last_iso8601_text = std::get < 0 > (iso);
         display_state.current_timezone = std::get < 1 > (iso);
-        display_state.last_latitude_text = formatLatitude(position.latitude);
-        display_state.last_longitude_text = formatLongitude(position.longitude);
-        display_state.last_altitude_text = formatAltitude(position.altitude);
+        display_state.position_valid = position.valid;
+        if (display_state.position_valid)
+        {
+            display_state.last_latitude_text = formatLatitude(position.latitude);
+            display_state.last_longitude_text = formatLongitude(position.longitude);
+            display_state.last_altitude_text = formatAltitude(position.altitude);
+        }
         redraw();
-
-        printf("Raw Lat: %" PRIi32 " Long: %" PRIi32 " (degrees * 10^-7) Alt: %" PRIi32 " [mm] ",
-               position.latitude, position.longitude, position.altitude);
-        printf("\t;\tProcessed:\t%s %s %s\n",
-               formatLatitude(position.latitude).c_str(),
-               formatLongitude(position.longitude).c_str(),
-               formatAltitude(position.altitude).c_str());
     }
 
     void __not_in_flash_func(rotate_rgb_led)()

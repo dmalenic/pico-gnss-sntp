@@ -1,0 +1,10 @@
+#pragma once
+
+#include <cstdint>
+
+constexpr uint8_t SNTP_OPMODE_POLL = 0;
+
+void sntp_setservername(uint8_t index, const char* server);
+void sntp_servermode_dhcp(int enabled);
+void sntp_setoperatingmode(uint8_t mode);
+void sntp_init();

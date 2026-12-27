@@ -9,8 +9,10 @@ if (PICO_BOARD STREQUAL "pico2_w")
             gnss_pps.cpp
             gnss_pps.pio
             gnss_navpvt.cpp
-            lwip_sntp_conn.cpp
+            callendar.cpp
             lwip_dhcp_timezone.cpp
+            lwip_sntp_client_conn.cpp
+            lwip_sntp_server_conn.hpp
     )
 
     pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
@@ -24,6 +26,7 @@ elseif (PICO_BOARD STREQUAL "pico2")
             gnss_pps.cpp
             gnss_pps.pio
             gnss_navpvt.cpp
+            callendar.cpp
     )
 
     pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
@@ -35,10 +38,15 @@ elseif (PICO_BOARD STREQUAL "pico_w")
             gnss_display.cpp
             gnss_display_format.cpp
             gnss_pps.cpp
+            gnss_pps.pio
             gnss_navpvt.cpp
-            lwip_sntp_conn.cpp
+            callendar.cpp
             lwip_dhcp_timezone.cpp
+            lwip_sntp_client_conn.cpp
+            lwip_sntp_server_conn.hpp
     )
+
+    pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
 
 else ()
 
@@ -47,8 +55,12 @@ else ()
             gnss_display.cpp
             gnss_display_format.cpp
             gnss_pps.cpp
+            gnss_pps.pio
             gnss_navpvt.cpp
+            callendar.cpp
     )
+
+    pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
 
 endif ()
 
@@ -141,6 +153,12 @@ else ()
             pico_multicore
     )
 endif ()
+
+if(${PICO_PLATFORM} MATCHES "rp2040")
+    # disable SNTP round-trip compensation on RP2040 because
+    # its aon_timer hardware only has a resolution of 1 second
+    add_compile_definitions(DISABLE_SNTP_COMP_ROUNDTRIP)
+endif()
 
 target_compile_definitions(${OUTPUT_NAME} PRIVATE
         WIFI_SSID=\"${WIFI_SSID}\"
