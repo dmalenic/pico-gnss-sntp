@@ -110,7 +110,7 @@ namespace
         constexpr gnss_navpvt::Timestamp timestamp{
             2024, 1, 1, 0, 0, 0, 0,
             static_cast<uint8_t>(gnss_navpvt::VALID_DATE | gnss_navpvt::VALID_TIME |
-                                 gnss_navpvt::VALID_FULLY_RESOLVED),
+                gnss_navpvt::VALID_FULLY_RESOLVED),
             gnss_navpvt::FIX_TYPE_TIME_ONLY
         };
         const std::string timezone = "EST5";

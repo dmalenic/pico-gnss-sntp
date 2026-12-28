@@ -15,11 +15,11 @@ namespace gnss_navpvt
     namespace
     {
         // Read back and print the NAV-PVT output rate for one port
-        void printPVTRate(const char *portName, const uint32_t key)
+        void printPVTRate(const char* portName, const uint32_t key)
         {
             uint8_t rate;
             if (gnss.extractVal8(key, &rate, VAL_LAYER_RAM))
-                printf("%s: %" PRIu8 ", ", portName,  rate);
+                printf("%s: %" PRIu8 ", ", portName, rate);
             else
                 printf("%s: \"N/A\", ", portName);
         }
@@ -43,7 +43,8 @@ namespace gnss_navpvt
         }
 
         // Enable UBX output (OUTPROT) on UART1 - needed for the periodic NAV-PVT. This also turns off NMEA and RTCM3 output
-        rv &= gnss.setUART1Output(COM_TYPE_UBX, VAL_LAYER_RAM); //Set the UART1 port to output UBX only (turn off NMEA noise)
+        rv &= gnss.setUART1Output(COM_TYPE_UBX, VAL_LAYER_RAM);
+        //Set the UART1 port to output UBX only (turn off NMEA noise)
 
         // Make sure UBX input (INPROT) is enabled on UART1. Keep NMEA, RTCM3 and SPARTN input enabled (the X20 defaults)
         rv &= gnss.setUART1Input(COM_TYPE_UBX | COM_TYPE_NMEA | COM_TYPE_RTCM3 | COM_TYPE_SPARTN, VAL_LAYER_RAM);
@@ -55,7 +56,7 @@ namespace gnss_navpvt
         if (rv == true)
             printf("{ event: \"setAutoUBXrate(\"NAV\", \"PVT\") succeeded\" }\n");
         else
-            panic("{ panic: \"setAutoUBXrate(\"NAV\", \"PVT\") failed!\" }\n");
+            panic("{ fatal: \"setAutoUBXrate(\"NAV\", \"PVT\") failed!\" }\n");
 
         // Read back the NAV-PVT output rate for each port. We expect UART1: 1
         printf("{ NAV-PVT_output_rate: {");
@@ -70,12 +71,15 @@ namespace gnss_navpvt
         return rv;
     }
 
-    bool process_gnss_navpvt(Timestamp* timestamp, Position* position, uint32_t* pps_record_idx)
+    bool process_gnss_navpvt(Timestamp* timestamp, Position* position, uint32_t* pps_record_idx,
+                             uint64_t* navpvt_received_us)
     {
         if (gnss.getNAVPVT())
         {
             const uint32_t gnss_read_cpu_ticks = gnss_pps::cycle_counter_read(); // uint32_t is and atomic read
             const uint64_t last_navpvt_us = time_us_64();
+            if (navpvt_received_us != nullptr)
+                *navpvt_received_us = last_navpvt_us;
 
             if (multicore_fifo_rvalid())
             {
@@ -99,7 +103,11 @@ namespace gnss_navpvt
             timestamp->minute = gnss.getMinute();
             timestamp->second = gnss.getSecond();
             timestamp->nanosecond = gnss.getNanosecond();
-            timestamp->valid = gnss.getTimeValid();
+            timestamp->valid = 0;
+            if (gnss.getDateValid()) timestamp->valid |= VALID_DATE;
+            if (gnss.getTimeValid()) timestamp->valid |= VALID_TIME;
+            if (gnss.getTimeFullyResolved()) timestamp->valid |= VALID_FULLY_RESOLVED;
+            // timestamp->valid = gnss.getTimeValid();
             timestamp->fixType = gnss.getFixType();
 
             return true;
@@ -107,5 +115,4 @@ namespace gnss_navpvt
 
         return false;
     }
-
 }

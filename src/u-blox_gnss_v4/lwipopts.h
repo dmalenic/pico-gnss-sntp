@@ -47,7 +47,7 @@ extern "C" {
 //* declare our callback functions (implemented in lwip_sntp_conn.cpp)
 #include "stdint.h"
 void sntp_set_system_time_us(uint32_t sec, uint32_t us);
-void sntp_get_system_time_us(uint32_t *sec_ptr, uint32_t *us_ptr);
+void sntp_get_system_time_us(uint32_t * sec_ptr, uint32_t * us_ptr);
 #if defined __cplusplus
 }
 #endif

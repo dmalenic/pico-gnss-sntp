@@ -55,5 +55,6 @@ namespace gnss_navpvt
      * @param pps_record_idx correlation with the last PPS information
      * @return true if NAVPVT message has been received, false otherwise.
      */
-    bool process_gnss_navpvt(Timestamp* timestamp, Position* position, uint32_t* pps_record_idx);
+    bool process_gnss_navpvt(Timestamp * timestamp, Position * position, uint32_t * pps_record_idx,
+                             uint64_t * navpvt_received_us);
 }

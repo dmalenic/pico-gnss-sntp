@@ -7,7 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 RAM_START = 0x20000000
 RAM_END = 0x30000000
 FLASH_START = 0x10000000
@@ -161,22 +160,15 @@ def main():
 
     required_ram.append("__wrap_memcpy" if args.board in ("pico", "pico_w") else "memcpy")
 
-    if args.board in ("pico2", "pico2_w"):
-        required_ram.extend((
-            "gnss_pps::core2_gnss_pps_pio_handler()",
-            "pio_sm_init",
-            "pio_add_program",
-            "multicore_launch_core1",
-        ))
-        root_fragments.append("gnss_pps::core2_gnss_pps_pio_handler()")
-    else:
-        required_ram.extend((
-            "gpio_pps_irq_callback(",
-            "gpio_default_irq_handler",
-            "gnss_display::rotate_rgb_led()",
-            "pimoroni::RGBLED::set_rgb(",
-        ))
-        root_fragments.extend(("gpio_pps_irq_callback(", "gnss_display::rotate_rgb_led()"))
+    required_ram.extend((
+        "gnss_pps::core2_gnss_pps_pio_handler()",
+        "pio_sm_init",
+        "pio_add_program",
+        "multicore_launch_core1",
+        "gnss_display::rotate_rgb_led()",
+        "pimoroni::RGBLED::set_rgb(",
+    ))
+    root_fragments.extend(("gnss_pps::core2_gnss_pps_pio_handler()", "gnss_display::rotate_rgb_led()"))
 
     for fragment in required_ram:
         require_symbol(symbols, fragment, "RAM")

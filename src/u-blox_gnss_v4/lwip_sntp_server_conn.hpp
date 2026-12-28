@@ -1,5 +1,9 @@
 #pragma once
 
+#include "callendar.hpp"
+
+#include <cstdint>
+
 /*
  * This module defines SNTP server functionality available on (Pico 2W or Pico W) equipped with a single reference clock
  * (GNSS module connected - currently only UART connection is supported). GNSS module PPS signal is the primary time
@@ -16,6 +20,10 @@
 
 namespace lwip_sntp_srv
 {
-    // TODO implement
+    /** Start the GNSS-backed SNTP server on UDP port 123. Call only after GNSS and Wi-Fi init succeed. */
+    bool start();
+
+    /** Submit a NAV-PVT sample for initial synchronisation or recovery after a PPS gap. */
+    void update_gnss_time(const callendar::Timestamp& timestamp, uint64_t navpvtReceivedUs);
 }
 #endif

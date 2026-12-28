@@ -16,8 +16,6 @@
 namespace gnss_pps
 {
 
-    static uint32_t frequency_count_hz;
-
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
 
 #define DEMCR      (*(volatile uint32_t *)0xE000EDFCu)
@@ -41,7 +39,7 @@ namespace gnss_pps
 
     static void cycle_counter_start()
     {
-        cpu_clock_mhz = frequency_count_hz / 1000000;
+        cpu_clock_mhz = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_SYS) / 1000;
     }
 
     uint32_t cycle_counter_read()
@@ -52,16 +50,28 @@ namespace gnss_pps
 
     critical_section_t critical_section_pps_record;
     int32_t cpu_cycle_counter_core_diff;
-    pps_state_t pps_state;
     pps_record_t pps_record[MAX_PPS_RECORDS] = {};
     static uint32_t pps_record_idx = 0;
+    static PpsSnapshot latest_pps_snapshot = {};
+    static bool pps_timeout_seen = false;
+
+    bool get_latest_pps_snapshot(PpsSnapshot* snapshot)
+    {
+        if (snapshot == nullptr)
+            return false;
+
+        critical_section_enter_blocking(&critical_section_pps_record);
+        *snapshot = latest_pps_snapshot;
+        critical_section_exit(&critical_section_pps_record);
+        return snapshot->sequence != 0;
+    }
 
     namespace
     {
-        void init_pps_pio(gpio_pps_pio_handler_core2_t * pps_pio_handler);
+        void init_pps_pio(gpio_pps_pio_handler_core2_t* pps_pio_handler);
     }
 
-    void initialize(gpio_pps_pio_handler_core2_t * pps_pio_handler)
+    void initialize(gpio_pps_pio_handler_core2_t* pps_pio_handler)
     {
         // initialize PPS pin
         gpio_init(gnss_pps_pin);
@@ -69,17 +79,10 @@ namespace gnss_pps
         gpio_pull_down(gnss_pps_pin);
         gpio_set_input_hysteresis_enabled(gnss_pps_pin, true);
 
-        frequency_count_hz = frequency_count_khz(CLOCKS_FC0_SRC_VALUE_CLK_SYS) * 1000;
         critical_section_init(&critical_section_pps_record);
 
         // initialize PPS PIO
         init_pps_pio(pps_pio_handler);
-    }
-
-
-    uint32_t get_cpu_frequency_hz()
-    {
-        return frequency_count_hz;
     }
 
 
@@ -103,7 +106,7 @@ namespace gnss_pps
                 // try pio1
                 if (pio_sm >= 0)
                 {
-                    pio_sm_unclaim(pio0, pio_sm);   // unclaim pio0 if it has been claimed
+                    pio_sm_unclaim(pio0, pio_sm); // unclaim pio0 if it has been claimed
                 }
                 if (pio_sm = pio_claim_unused_sm(pio1, false); pio_sm >= 0 && pio_can_add_program(
                     pio1, &gnss_pps_program))
@@ -117,7 +120,7 @@ namespace gnss_pps
                     // try pio2 (available only on Pico 2 or Pico 2W)
                     if (pio_sm >= 0)
                     {
-                        pio_sm_unclaim(pio1, pio_sm);   // unclaim pio1 if it has been claimed
+                        pio_sm_unclaim(pio1, pio_sm); // unclaim pio1 if it has been claimed
                     }
                     if (pio_sm = pio_claim_unused_sm(pio2, false); pio_sm >= 0 && pio_can_add_program(
                         pio2, &gnss_pps_program))
@@ -128,13 +131,13 @@ namespace gnss_pps
 #endif
                     else
                     {
-                        panic("{ panic: \"Can not find free PIO state machine able to hold GNSS_PPS PIO program.\" }");
+                        panic("{ fatal: \"Can not find free PIO state machine able to hold GNSS_PPS PIO program.\" }");
                     }
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
                 }
 #endif
             }
-            printf(R"({ event: "Loaded GNSS_PPS PIO program", pio: "%s", state_machine: %d, offset: %d }\n)",
+            printf("{ event: \"Loaded GNSS_PPS PIO program\", pio: \"%s\", state_machine: %d, offset: %d }\n",
                    pio == pio0 ? "pio0" : pio == pio1 ? "pio1" : "pio2", pio_sm, pio_offset);
 
             // configure PIO state machine
@@ -166,7 +169,6 @@ namespace gnss_pps
                 pps_record_idx = (pps_record_idx + 1) % MAX_PPS_RECORDS;
                 return true;
             }
-            pps_state = UNAVAILABLE;
             return false;
         }
     }
@@ -187,7 +189,8 @@ namespace gnss_pps
             uint64_t prev_sec_since_boot = time_us_64();
 
             // at least one PPS signal received since state was UNAVAILABLE
-            pps_state = STARTING;
+            critical_section_enter_blocking(&critical_section_pps_record);
+            critical_section_exit(&critical_section_pps_record);
 
             while (true)
             {
@@ -197,7 +200,13 @@ namespace gnss_pps
 
                 if (curr_sec_since_boot - prev_sec_since_boot >= 1'200'000)
                 {
-                    pps_state = UNAVAILABLE;
+                    critical_section_enter_blocking(&critical_section_pps_record);
+                    if (!pps_timeout_seen)
+                    {
+                        ++latest_pps_snapshot.continuityGeneration;
+                        pps_timeout_seen = true;
+                    }
+                    critical_section_exit(&critical_section_pps_record);
                 }
                 else
                 {
@@ -208,16 +217,18 @@ namespace gnss_pps
                     diff_pio = (diff_pio << 1) + 3;
 
                     // at least two consecutive PPS signals have been received within the last 0.5-1.5 seconds
-                    pps_state = RUNNING;
                     critical_section_enter_blocking(&critical_section_pps_record);
+                    pps_timeout_seen = false;
                     pps_record[pps_record_idx].pio_ticks_per_second = diff_pio;
                     pps_record[pps_record_idx].cpu_cycle_count_per_second = diff_ccc;
                     pps_record[pps_record_idx].last_pps_cycle_count = curr_ccc;
-                    pps_record[pps_record_idx].last_pps_us = static_cast<uint32_t>(curr_sec_since_boot);
+                    pps_record[pps_record_idx].last_pps_us = curr_sec_since_boot;
+                    latest_pps_snapshot.lastPpsUs = curr_sec_since_boot;
+                    ++latest_pps_snapshot.sequence;
                     critical_section_exit(&critical_section_pps_record);
+
                     if (!push_core2_state())
                     {
-                        pps_state = UNAVAILABLE;
                         break;
                     }
                 }
@@ -228,5 +239,4 @@ namespace gnss_pps
             }
         }
     }
-
 }

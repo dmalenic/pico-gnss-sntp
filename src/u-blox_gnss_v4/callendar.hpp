@@ -77,6 +77,14 @@ namespace callendar
     bool timestampFromUnixTime(uint64_t unixSeconds, uint32_t microseconds, Timestamp* timestamp);
 
     /**
+     * Convert a validated UTC calendar timestamp to Unix seconds and microseconds.
+     *
+     * The timestamp must be on or after 2020-01-01 and before year 65536. Leap-second
+     * values and invalid calendar fields are rejected. The output is unchanged on failure.
+     */
+    bool unixTimeFromTimestamp(const Timestamp& timestamp, uint64_t* unixSeconds, uint32_t* microseconds);
+
+    /**
      * Convert time value returned by pico SDK `time_us` to unix seconds and microseconds.
      *
      * Seconds before 2020 are rejected. Upper bound is determined by upper bound of pico SDK `time_us` function.
@@ -87,5 +95,5 @@ namespace callendar
      * @param [out] microsconds
      * @return true if conversion is successful
      */
-    bool unixTimeFromPicoTime_us(uint64_t picoTime_us, uint64_t *unixSeconds, uint32_t *microsconds);
+    bool unixTimeFromPicoTime_us(uint64_t picoTime_us, uint64_t* unixSeconds, uint32_t* microsconds);
 }

@@ -84,9 +84,9 @@ namespace lwip_dhcp_timezone
 }
 
 extern "C" void gnss_dhcp_timezone_parse_option(const struct netif* netif, const struct dhcp* dhcp, const u8_t state,
-                                                  const struct dhcp_msg* msg, const u8_t msg_type,
-                                                  const u8_t option, const u8_t len, const struct pbuf* pbuf,
-                                                  const u16_t option_value_offset)
+                                                const struct dhcp_msg* msg, const u8_t msg_type,
+                                                const u8_t option, const u8_t len, const struct pbuf* pbuf,
+                                                const u16_t option_value_offset)
 {
     (void)netif;
     (void)dhcp;
@@ -104,7 +104,7 @@ extern "C" void gnss_dhcp_timezone_parse_option(const struct netif* netif, const
     if (!isAck)
         return;
 
-    std::array<char, maximumTimezoneLength + 1> candidate{};
+    std::array < char, maximumTimezoneLength + 1 > candidate{};
     if (len == 0 || pbuf_copy_partial(pbuf, candidate.data(), len, option_value_offset) != len)
         return;
 

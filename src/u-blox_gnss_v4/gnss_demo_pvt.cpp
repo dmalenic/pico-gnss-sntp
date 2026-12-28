@@ -43,7 +43,11 @@ static void setup()
     if (gnss_present)
     {
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
-        // TODO GNSS detected, start SNTP SERVER
+        if (!lwip_sntp_srv::start())
+        {
+            panic("{ fatal: \"GNSS SNTP server initialization failed.\" }");
+        }
+        printf("{ event: \"Started SNTP server\" }");
 #endif
     }
     else
@@ -70,9 +74,14 @@ static void loop()
     Timestamp timestamp = {};
     Position position = {};
     uint32_t pps_record_idx = 0;
+    uint64_t navpvt_received_us = 0;
 
-    if (gnss_present && gnss_navpvt::process_gnss_navpvt(&timestamp, &position, &pps_record_idx))
+    if (gnss_present && gnss_navpvt::process_gnss_navpvt(&timestamp, &position, &pps_record_idx,
+                                                         &navpvt_received_us))
     {
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+        lwip_sntp_srv::update_gnss_time(timestamp, navpvt_received_us);
+#endif
         static uint32_t pps_prev_record_idx = 0;
 
         critical_section_enter_blocking(&gnss_pps::critical_section_pps_record);
@@ -84,17 +93,17 @@ static void loop()
         const uint64_t last_navpvt_us = gnss_pps::pps_record[pps_record_idx].last_navpvt_us;
         critical_section_exit(&gnss_pps::critical_section_pps_record);
 
-        printf("\n{ cyc_cnt_diff: %" PRIi32
+        printf("\n{ cyc_cnt_dif: %" PRIi32
                ", pps_rec_idx: %" PRIu32
                ", cpu_cyc_per_sec: %" PRIu32
                ", pio_cyc_per_sec: %" PRIu32
-               ", cyc_cnt_for_last_pps_sig: %" PRIu32
-               ", cyc_cnt_for_last_navpvt_rd: %" PRIu32
-               ", last_pps_us: %llu, last_navpvt_us: %llu, diff: %lld"
+               ", cyc_cnt_for_lst_pps_sig: %" PRIu32
+               ", cyc_cnt_for_lst_navpvt_rd: %" PRIu32
+               ", lst_pps_us: %llu, lst_navpvt_us: %llu, dif: %lld"
                ", cor_ns: %" PRIi32
-               ", valid { date: %s, time: %s, fully_resolved: %s }"
+               ", valid { dt: %s, tm: %s, fully_rslvd: %s }"
                ", fixType: \"%s\" }\n",
-               gnss_pps::cpu_cycle_counter_core_diff,   // cpu cycle counter difference between core1 and core 2
+               gnss_pps::cpu_cycle_counter_core_diff, // cpu cycle counter difference between core1 and core 2
                pps_record_idx,
                cpu_cycle_count_per_second,
                pio_ticks_per_second,
@@ -103,7 +112,7 @@ static void loop()
                last_pps_us,
                last_navpvt_us,
                absolute_time_diff_us(last_pps_us, last_navpvt_us),
-               timestamp.nanosecond,    // nanosecond correction from NAVPVT message
+               timestamp.nanosecond, // nanosecond correction from NAVPVT message
                timestamp.valid & gnss_navpvt::VALID_DATE ? "true" : "false",
                timestamp.valid & gnss_navpvt::VALID_TIME ? "true" : "false",
                timestamp.valid & gnss_navpvt::VALID_FULLY_RESOLVED ? "true" : "false",
@@ -129,21 +138,19 @@ static void loop()
             // visual detection of PPS signal
             gnss_display::rotate_rgb_led();
         }
-        else
+
+        gnss_pps::PpsSnapshot pps_snapshot = {};
+        if (gnss_pps::get_latest_pps_snapshot(&pps_snapshot))
         {
-            gnss_pps::pps_state = gnss_pps::UNAVAILABLE;
-        }
-        switch (gnss_pps::pps_state)
-        {
-        case gnss_pps::STARTING:
-            printf("\n{ event: \"GNS_PPS is starting\" }\n\n");
-            break;
-        case gnss_pps::UNAVAILABLE:
-            printf("\n{ event: \"Satellite signals too weak for GNSS module to generate accurate PPS signal.\" }\n\n");
-            break;
-        case gnss_pps::RUNNING:
+            static uint64_t anchored_sequence = 0;
+            static bool pps_available = false;
+            if (anchored_sequence < pps_snapshot.sequence)
             {
-                printf("{ event: \"GNS PPS last record state: RUNNING\" }\n");
+                if (!pps_available)
+                {
+                    printf("{ event: \"PPS signal available\" }\n");
+                    pps_available = true;
+                }
                 static int32_t max_delta = 0;
                 static uint64_t prev_pps_us = 0;
 
@@ -155,16 +162,21 @@ static void loop()
                 }
                 // some statistics
                 const uint64_t now = time_us_64();
-                printf("{ diff_pio_cyc_vs_cpu_cyc: %" PRIi32 ", max_diff: %" PRIi32
+                printf("{ dif_pio_cyc_vs_cpu_cyc: %" PRIi32 ", max_dif: %" PRIi32
                        ", prev_pps_us: %llu, last_pps_us: %llu"
                        ", from_idle_us: %lld, to_now: %lld, core1_process_time: %lld, unit: \"[us]\" } \n",
                        delta, max_delta, prev_pps_us, last_pps_us,
                        idle_us, now, absolute_time_diff_us(idle_us, now));
                 prev_pps_us = last_pps_us;
             }
-            break;
-        default:
-            break;
+            else
+            {
+                if (pps_available)
+                {
+                    printf("{ event: \"PPS signal NOT available\" }\n");
+                    pps_available = false;
+                }
+            }
         }
         pps_prev_record_idx = pps_record_idx;
         gnss_display::update(position, timestamp);

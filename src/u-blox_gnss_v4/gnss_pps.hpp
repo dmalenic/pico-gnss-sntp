@@ -26,16 +26,6 @@ namespace gnss_pps
     void core2_gnss_pps_pio_handler();
 
     /**
-     * PPS signal state
-     */
-    typedef enum pps_state
-    {
-        UNAVAILABLE, ///< no PPS signal for more than 1100ms
-        STARTING, ///< received 1st PPS signal, waiting for the 2nd to determine the CPU ticks discrepancy
-        RUNNING ///< regularly receiving PPS signal and determining CPU ticks discrepancy
-    } pps_state_t;
-
-    /**
      * The last PPS signal processing record
      */
     typedef struct pps_record
@@ -54,10 +44,19 @@ namespace gnss_pps
         uint64_t last_navpvt_us;
     } pps_record_t;
 
+    /** A consistent snapshot of PPS timing and continuity state. */
+    struct PpsSnapshot
+    {
+        uint64_t lastPpsUs;
+        uint64_t sequence;
+        uint32_t continuityGeneration;
+    };
+
+    /** Copy the latest PPS snapshot; false is returned before the first qualified pulse. */
+    bool get_latest_pps_snapshot(PpsSnapshot* snapshot);
+
     /// difference between cpu cycle counters on core 1 and core 2 (determined on core 2 start)
     extern int32_t cpu_cycle_counter_core_diff;
-    /// the state of PPS reception
-    extern pps_state_t pps_state;
     /// critical section to protect writing/reading pps_record
     extern critical_section_t critical_section_pps_record;
 
@@ -68,7 +67,7 @@ namespace gnss_pps
 
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
 
-    #define DWT_CYCCNT (*(volatile uint32_t *)0xE0001004u)
+#define DWT_CYCCNT (*(volatile uint32_t *)0xE0001004u)
 
     /**
      * Returns the current value of cpu core cycle counter.

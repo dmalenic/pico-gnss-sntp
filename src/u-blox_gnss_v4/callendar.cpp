@@ -398,7 +398,42 @@ namespace callendar
         return true;
     }
 
-    bool unixTimeFromPicoTime_us(const uint64_t picoTime_us, uint64_t *unixSeconds, uint32_t *microsconds)
+    bool unixTimeFromTimestamp(const Timestamp& timestamp, uint64_t* unixSeconds, uint32_t* microseconds)
+    {
+        if (unixSeconds == nullptr || microseconds == nullptr || timestamp.year < 2020 || timestamp.month < 1 ||
+            timestamp.month > 12 || timestamp.day < 1 || timestamp.day > daysInMonth(timestamp.year, timestamp.month) ||
+            timestamp.hour > 23 || timestamp.minute > 59 || timestamp.second > 59 ||
+            timestamp.nanosecond < -1000000000 || timestamp.nanosecond > 1000000000)
+            return false;
+
+        int64_t seconds = daysFromCivil(timestamp.year, timestamp.month, timestamp.day) * 86400 +
+            timestamp.hour * 3600 + timestamp.minute * 60 + timestamp.second;
+        int64_t nanoseconds = timestamp.nanosecond;
+        seconds += nanoseconds / 1000000000;
+        nanoseconds %= 1000000000;
+        if (nanoseconds < 0)
+        {
+            --seconds;
+            nanoseconds += 1000000000;
+        }
+
+        uint32_t roundedMicroseconds = static_cast<uint32_t>((nanoseconds + 500) / 1000);
+        if (roundedMicroseconds == 1000000)
+        {
+            ++seconds;
+            roundedMicroseconds = 0;
+        }
+
+        if (seconds < static_cast<int64_t>(earliestSupportedSeconds) ||
+            seconds >= static_cast<int64_t>(afterLastSupportedSeconds))
+            return false;
+
+        *unixSeconds = static_cast<uint64_t>(seconds);
+        *microseconds = roundedMicroseconds;
+        return true;
+    }
+
+    bool unixTimeFromPicoTime_us(const uint64_t picoTime_us, uint64_t* unixSeconds, uint32_t* microsconds)
     {
         if (unixSeconds == nullptr || microsconds == nullptr)
             return false;

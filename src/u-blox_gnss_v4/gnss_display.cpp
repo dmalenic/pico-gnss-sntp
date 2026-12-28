@@ -188,7 +188,8 @@ namespace gnss_display
                 drawTextLeft(display_state.last_longitude_text, POSITION_TOP + POSITION_LINE_HEIGHT, positionWidth, 2);
                 // graphics.text(display_state.last_longitude_text, Point(positionLeft, POSITION_TOP + POSITION_LINE_HEIGHT),
                 //               DISPLAY_WIDTH, 2);
-                drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth, 2);
+                drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth,
+                             2);
                 // graphics.text(display_state.last_altitude_text,
                 //               Point(positionLeft, POSITION_TOP + 2 * POSITION_LINE_HEIGHT), DISPLAY_WIDTH, 2);
             }
@@ -204,7 +205,7 @@ namespace gnss_display
         if (const std::vector buttons = {&button_a, &button_b};
             !debouncer.begin(buttons))
         {
-            panic("Failed to initialize debouncer. Error code %d.", debouncer.error());
+            panic("{ fatal: \"Failed to initialize debouncer. Error code %d.\" }", debouncer.error());
         }
         // debouncer is initialised proceed with display initialisation.
         rgb_led.set_rgb(0, 0, 0);
