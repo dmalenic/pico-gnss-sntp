@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #ifndef USER_DEFINED_HDR_LWIPOPTS_H
 #define USER_DEFINED_HDR_LWIPOPTS_H
 

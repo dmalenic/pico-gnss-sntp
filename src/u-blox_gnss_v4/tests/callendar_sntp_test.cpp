@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "../callendar.hpp"
 #include "../lwip_sntp_client_conn.hpp"
 

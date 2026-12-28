@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+#
+
 cmake_minimum_required(VERSION 3.15)
 project(SparkFunUBloxGNSSHostTest LANGUAGES CXX)
 

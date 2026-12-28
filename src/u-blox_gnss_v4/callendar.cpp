@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "callendar.hpp"
 
 #include <cctype>
@@ -417,7 +422,7 @@ namespace callendar
             nanoseconds += 1000000000;
         }
 
-        uint32_t roundedMicroseconds = static_cast<uint32_t>((nanoseconds + 500) / 1000);
+        auto roundedMicroseconds = static_cast<uint32_t>((nanoseconds + 500) / 1000);
         if (roundedMicroseconds == 1000000)
         {
             ++seconds;

@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #pragma once
 
 #include "callendar.hpp"
@@ -5,7 +10,7 @@
 #include <cstdint>
 
 /*
- * This module defines SNTP server functionality available on (Pico 2W or Pico W) equipped with a single reference clock
+ * This module defines SNTP server functionality available on (Pico2-W or Pico-W) equipped with a single reference clock
  * (GNSS module connected - currently only UART connection is supported). GNSS module PPS signal is the primary time
  * reference. This module in not active if GNSS module is not detected on a system startup.
  *

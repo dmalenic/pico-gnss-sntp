@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "gnss_pps.hpp"
 
 #include "hardware/gpio.h"
@@ -117,7 +122,7 @@ namespace gnss_pps
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO2)
                 else
                 {
-                    // try pio2 (available only on Pico 2 or Pico 2W)
+                    // try pio2 (available only on Pico2 or Pico2-W)
                     if (pio_sm >= 0)
                     {
                         pio_sm_unclaim(pio1, pio_sm); // unclaim pio1 if it has been claimed

@@ -1,27 +1,8 @@
 /*
- * The MIT License (MIT)
- *
- * Copyright (c) 2022 Damir Maleničić
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
  */
+
 /**
  * @file
  *
@@ -29,7 +10,7 @@
  *
  * @date 2024-01-06
  *
- * @brief The implementation of `Debouncer` class and the implementation of C API wrapper for the `Debouncer` class.
+ * @brief Implementation of the PIO-backed `Debouncer` class.
  *
  */
 
@@ -70,24 +51,21 @@ namespace pimoroni
 
         invoke_callbacks(button_pins_state);
 
+        // Clear the pending IRQ flag associated with this state machine.
         if (pio_interrupt_get(Debouncer::pio, 0))
         {
-            // returns TRUE if IRQ 0 is set
             pio_interrupt_clear(Debouncer::pio, 0);
         }
         else if (pio_interrupt_get(Debouncer::pio, 1))
         {
-            // returns TRUE if IRQ 1 is set
             pio_interrupt_clear(Debouncer::pio, 1);
         }
         else if (pio_interrupt_get(Debouncer::pio, 2))
         {
-            // returns TRUE if IRQ 2 is set
             pio_interrupt_clear(Debouncer::pio, 2);
         }
         else if (pio_interrupt_get(Debouncer::pio, 3))
         {
-            // returns TRUE if IRQ 3 is set
             pio_interrupt_clear(Debouncer::pio, 3);
         }
     }
@@ -97,7 +75,7 @@ namespace pimoroni
     {
         printf("Initializing PIO debouncer program with debounce = %lu[us] \n", debounce_us);
 
-        // Initialise PIO debouncer state machine
+        // Claim a state machine and load the program, trying PIO0 before PIO1.
         Debouncer::pio_sm = pio_claim_unused_sm(pio0, false);
         if (Debouncer::pio_sm >= 0 && pio_can_add_program(pio0, &debouncer_program))
         {
@@ -122,7 +100,7 @@ namespace pimoroni
             }
         }
 
-        // Set irq source depending on the PIO state machine number
+        // Enable the interrupt source matching the claimed state machine.
         switch (Debouncer::pio_sm)
         {
         case 0: Debouncer::source = pis_interrupt0;
@@ -139,40 +117,32 @@ namespace pimoroni
         pio_set_irq0_source_enabled(Debouncer::pio, Debouncer::source, true);
 
         const uint irq_num = Debouncer::pio == pio0 ? PIO0_IRQ_0 : PIO1_IRQ_0;
-        // Set irq handler for PIO irq
+        // Install and enable the handler for this PIO instance.
         irq_set_exclusive_handler(irq_num, on_pioN_irq0);
-        // Enable the PIO irq
         irq_set_enabled(irq_num, true);
 
-        // Setting the pin group GPIO function (connect PIO to the pad) would not be necessary if
-        // "pin" is the start of an input pin group, but this pin may be also used outside PIO.
+        // Configure each monitored GPIO as an input with a default pull-down.
         for (uint in_pin = initial_pin; in_pin < initial_pin + static_cast<uint>(debouncer_NO_PINS); ++in_pin)
         {
-            // Initialize the `in_pin` for input, with pull-down and input hysteresis enabled
             gpio_init(in_pin);
             gpio_set_dir(in_pin, GPIO_IN);
             gpio_pull_down(in_pin);
             gpio_set_input_hysteresis_enabled(in_pin, true);
-
-            // pio_gpio_init(pio, in_pin); is not needed for reading in_pin values
         }
 
         // Map the debouncer pins to the PIO state machine
         pio_sm_config c = debouncer_program_get_default_config(Debouncer::pio_offset);
         sm_config_set_in_pins(&c, initial_pin);
 
-        // Calculate the PIO clock dividers int_div and frac_div that are appropriate to set the state machine clock rate
-        // so that the `debounce` program duration is as close as possible to `debounce_us` microseconds.
-        // The system clock frequency is 125MHz, and the total debouncing loop duration is 224 PIO cycles.
-        // Use 32-bit unsigned integer arithmetic only, and convert to the appropriate types only at the end.
-        // Following is the initial equation (1) from which the following code is derived (equations (2) and (3)):
+        // Calculate the PIO clock divider for a debounce interval as close as possible to `debounce_us`.
+        // This calculation assumes a 125 MHz system clock and 224 PIO cycles for the stable-sample loop.
+        // Keep the intermediate arithmetic in 32-bit unsigned integers; convert to divider types at the end.
         // +-------------------------------------------------------------+
-        // | 125 * debounce_us = 224 * (int_div + frac_div/256)      (1) |
-        // | int_div = trunc(125 * debounce_us / 224)                (2) |
-        // | frac_div = 256 * (125 * debounce_us / 224 - int_div)    (3) |
+        // | divider = (125 * debounce_us) / 224                          |
+        // | int_div = trunc(divider)                                     |
+        // | frac_div = 256 * (divider - int_div)                         |
         // +-------------------------------------------------------------+
-        // If `debounce_us` is between 500 and 30000, which is the allowed debouncing time range of 0.5ms-30ms,
-        // none of the intermediate results will overflow 32-bit unsigned integer.
+        // For the supported 500-30000 microsecond interval, the intermediate values fit in uint32_t.
         const uint32_t int_div = static_cast<uint32_t>(125) * debounce_us / static_cast<uint32_t>(224L);
         const uint32_t frac_div = static_cast<uint32_t>(256 * 125) * debounce_us / static_cast<uint32_t>(224) -
             static_cast<uint32_t>(256) * int_div;
@@ -182,10 +152,10 @@ namespace pimoroni
         sm_config_set_in_shift(&c, false, false, 32);
         sm_config_set_out_shift(&c, false, false, 32);
 
-        // Load configuration, and jump to the start of the program
+        // Apply the configuration and start at the beginning of the PIO program.
         pio_sm_init(Debouncer::pio, Debouncer::pio_sm, Debouncer::pio_offset, &c);
 
-        // Start the SM machine
+        // Start the state machine.
         pio_sm_set_enabled(Debouncer::pio, Debouncer::pio_sm, true);
 
         printf("PIO %d state machine %u on offset %u initialized with debounce.pio configured to debounce %u buttons"

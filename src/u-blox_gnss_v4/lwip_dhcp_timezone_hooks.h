@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #ifndef GNSS_LWIP_DHCP_TIMEZONE_HOOKS_H
 #define GNSS_LWIP_DHCP_TIMEZONE_HOOKS_H
 

@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "lwip_sntp_client_conn.hpp"
 #include "lwip_dhcp_timezone.hpp"
 
@@ -97,7 +102,7 @@ namespace lwip_sntp_cli
             sntp_servermode_dhcp(1);
             cyw43_arch_lwip_end();
 
-            // on Pico W the on-board LED is wired to the CYW43 chip, not to an RP2040 GPIO,
+            // on Pico-W the on-board LED is wired to the CYW43 chip, not to an RP2040 GPIO,
             // so it can only be driven after cyw43_arch_init() (called in wifi_init_all())
             cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, false);
 

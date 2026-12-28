@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "SparkFun_u-blox_GNSS_v4.h"
 
 #include <cassert>

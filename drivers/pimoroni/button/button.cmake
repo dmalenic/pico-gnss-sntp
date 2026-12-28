@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+# Modified fork of code originally by Pimoroni Ltd.
+# Original copyright holder: Pimoroni Ltd.
+#
 set(DRIVER_NAME button)
 add_library(${DRIVER_NAME} INTERFACE)
 

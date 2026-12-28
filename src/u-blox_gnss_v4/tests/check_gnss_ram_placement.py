@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+#
 """Check that GNSS timing code and its direct call paths are linked into SRAM."""
 
 import argparse

@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "lwip_sntp_server_conn.hpp"
 
 #include "gnss_pps.hpp"

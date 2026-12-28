@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+# Modified fork of code originally by Pimoroni Ltd.
+# Original copyright holder: Pimoroni Ltd.
+#
 add_library(pico_display_28 INTERFACE)
 
 target_sources(pico_display_28 INTERFACE

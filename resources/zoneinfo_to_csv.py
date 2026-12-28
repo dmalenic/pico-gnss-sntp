@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+#
 """Create a CSV of zoneinfo location names and timezone strings."""
 
 import argparse

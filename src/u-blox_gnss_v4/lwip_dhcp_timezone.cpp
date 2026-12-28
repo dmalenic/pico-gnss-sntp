@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ */
+
 #include "lwip_dhcp_timezone.hpp"
 
 #include "gnss_navpvt.hpp"

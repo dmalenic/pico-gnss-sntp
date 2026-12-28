@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+# Modified fork of code originally by Pimoroni Ltd.
+# Original copyright holder: Pimoroni Ltd.
+#
 add_executable(
   pico_display_28_image_demo
         pico_display_28_image_demo.cpp

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+#
 cmake_minimum_required(VERSION 3.15)
 
 # Pull in PICO SDK (must be before project)
@@ -41,7 +44,7 @@ pico_find_compiler(PICO_COMPILER_LD ${PICO_GCC_TRIPLE}-ld)
 
 if (PICO_CYW43_SUPPORTED) # set by PICO_BOARD=pico_w
     if (NOT TARGET pico_cyw43_arch)
-        message(FATAL_ERROR "Skipping Pico W support is not available")
+        message(FATAL_ERROR "Skipping Pico-W support is not available")
     else ()
 
         if (DEFINED ENV{WIFI_SSID} AND (NOT WIFI_SSID))
@@ -135,9 +138,9 @@ function(target_pico_board target)
     ### Usage example:
     #
     # #if defined(CURRENT_TARGET_PICO_W)
-    #   // Pico W specific code
+    #   // Pico-W specific code
     # #elif defined (CURRENT_TARGET_PICO2_W)
-    #   // Pico2 W specific code
+    #   // Pico2-W specific code
     # #elif defined (CURRENT_TARGET_PICO2)
     #   // Pico2 specific code
     # #else

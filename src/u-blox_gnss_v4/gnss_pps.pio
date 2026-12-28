@@ -1,33 +1,42 @@
-; The pio program that enables measuring duration between 2 PPS (pulse-per-second) signals.
-; The program has a tight loop that decrements X. If PPS pin goes high, the program temprarily exits the loop
-; and pushes the current value of X. then, it iexecutes another tight loop continuing decrementing the X register and
-; waiting for PPS pin to beocme low.
-; Note: the program that reads reported X values is not interested in actual value of X, but only when te value is
-; reported and the differences between two consecutive reported values i.e. hom many cpu clock ticks passes between 2
-; reported values.
-; The tight loops where the PPS pin is tested is 2 cycles long, so, with the clock divisor of 1 the precision is halp of
-; CPU speeed.
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 Damir Maleničić
+;
+; @brief Count PIO clock cycles between successive high pulses on the GNSS PPS input.
+;
+; @details
+; The application configures the state machine's input and jump pin to the GNSS PPS GPIO. This program continuously
+; decrements X while polling that pin. When it sees the pin high, it pushes the current X value to the RX FIFO, then
+; continues counting until the pin goes low before waiting for the next high pulse.
+;
+; X is a 32-bit down-counter and wraps naturally. Its absolute value is not a timestamp; the consumer compares
+; consecutive reports to estimate the elapsed PIO cycles. The low and high polling loops each take two PIO cycles per
+; sample. With a clock divider of 1, the PIO runs at the system clock rate, so those loops sample the pin every two
+; system-clock cycles. The report and loop-transition instructions add cycles outside the polling loops; account for
+; them when converting counter differences to elapsed time.
+;
+; If the input is already high when the state machine starts, the program reports immediately and then waits for it to
+; go low. PUSH NOBLOCK drops a report if the RX FIFO is full; the consumer must keep up with the PPS reports.
 
 .program gnss_pps
 
-.clock_div      1                       ; always run PIO on maximal speed
-.fifo           rx                      ; all 8 fifo location are used for RX-fifo
-.pio_version    1                       ; only RP2350
+.clock_div      1                       ; Run the state machine at clk_sys (no clock division).
+.fifo           rx                      ; Join both FIFOs to provide an eight-word RX FIFO.
+.pio_version    0                       ; Assemble for PIO version 0 (both RP2040 and RP2350).
 
 public gns_pps:
-; the tight loop that checks PPS pin value once every 2 cycles. The loop exits if PPS signal is detected
+; Poll while PPS is low; the application supplies the jump pin in the state-machine configuration.
 l_pps_low:
 .wrap_target
-    jmp     pin, l_report               ; if pin is set high exit loop and jump to push the current value of X
-    jmp     x--, l_pps_low              ; decrement X. Jump to pps_low_loop regardless of the value in X (ignore roll-over)
+    jmp     pin, l_report               ; On high, leave the polling loop and report the current counter.
+    jmp     x--, l_pps_low              ; Decrement X and poll again; wraparound does not stop this loop.
 .wrap
-; PPS pin is high report the value of X.
+; PPS is high: snapshot the free-running counter and notify the consumer.
 l_report:
-    mov     isr, x                      ; move X to ISR so it ca be pushed to RX-fifo.
-    push    noblock                     ; push ISR
-; tight loop till PPS pin becomes low again
+    mov     isr, x                      ; Copy X to ISR for the RX FIFO report.
+    push    noblock                     ; Do not stall if the RX FIFO is full; that report is lost.
+; Count while PPS remains high so the counter continues advancing between reports.
 l_pps_high:
-    jmp     x--, l_h1                   ; continue counting, jump ot lh1 regardless on X value
+    jmp     x--, l_h1                   ; Decrement X; l_h1 is next either way, including at wraparound.
 l_h1:
-    jmp     pin, l_pps_high             ; stay in pps_high_loop as long as PPS is high
-    jmp     l_pps_low                   ; loop
+    jmp     pin, l_pps_high             ; Keep counting and polling until PPS goes low.
+    jmp     l_pps_low                   ; Resume low-level polling for the next pulse.

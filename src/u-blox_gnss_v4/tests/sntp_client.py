@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Send one SNTP client request to a server and print its request and response fields."""
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+#
+"""
+Send one SNTP client request to a server and print its request and response fields.
+
+Usage example:
+```bash
+export IP_ADDR=<your module IP address>
+(python sntp_client.py $IP_ADDR & ) ; ( python sntp_client.py $IP_ADDR & ) ; (python sntp_client.py $IP_ADDR & ) ; ( python sntp_client.py $IP_ADDR & ) ; ( sleep 1 && echo "")
+```
+"""
 
 import argparse
 import datetime

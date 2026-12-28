@@ -3,6 +3,9 @@
  * @copyright Copyright (c) 2026, SparkFun Electronics Inc. This project is released under the MIT License.
  *
  * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Damir Maleničić
+ * Modified form of SparkFun Electronics code.
+ * Original copyright holder: SparkFun Electronics.
  * 
  * Please see LICENSE.md for more details
  * 

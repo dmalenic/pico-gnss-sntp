@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+# Modified fork of code originally by Pimoroni Ltd.
+# Original copyright holder: Pimoroni Ltd.
+#
 function(static_asset NAME PATH)
   get_filename_component(PATH ${PATH} ABSOLUTE)
   get_filename_component(ASSET ${PATH} NAME)

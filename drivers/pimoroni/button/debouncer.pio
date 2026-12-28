@@ -1,59 +1,32 @@
-/*
- * The MIT License (MIT)
- *
- * Copyright (c) 2022 Damir Maleničić
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- *
- */
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 Damir Maleničić
+;
 ;
 ; @file
 ;
-; @author: damir
+; @author Damir Maleničić
 ;
 ; @date: 2024-01-07
 ;
-; @brief The program debounces switches connected to consecutive pins.
+; @brief Debounce a group of consecutive GPIO pins.
 ;
 ; @details
 ;
-; The number of switches it debounces is defined by `NO_PINS`. This constant is visible by the C/C++ application as
-; `debouncer_NO_PINS`.
+; `NO_PINS` is the number of GPIO pins monitored by this program. The generated C/C++ header exposes it as
+; `debouncer_NO_PINS`. The application maps the monitored group to consecutive GPIOs starting at its selected input pin.
 ;
-; The program assumes that PIO clock division is set to make the program spend between 0.5 and 30ms between labels
-; `loop` and `done`. The debouncing loop is 32*7=224 cycles. Calculate the pio clock divider according your pico cpu
-; frequency.
+; The application sets the PIO clock divider so the 224-cycle stable-sample loop takes the requested debounce interval.
+; Its supported interval is 0.5 to 30 ms, based on a 125 MHz system clock.
 ;
-; The program generates the interrupt when any of the monitored pins change state, and the new pins state becomes stable
-; (debounced). The new state is pushed to RX-FIFO, and the IRQ is generated. If multiple monitored pins change state
-; simultaneously, only one IRQ is generated. For PIO 0 the PIO0_IRQ_0 (7) is generated, and for PIO 1, the
-; PIO1_IRQ_0 (9) is generated.
+; When the monitored pin state remains stable for the debounce interval, the program pushes the group state to the
+; RX FIFO and raises the state machine's relative IRQ flag. The CPU handles this through the PIO instance's IRQ 0
+; handler. One report can include changes to multiple pins.
 ;
-; When PIO SM starts the first interrupt is generated to report the initial button state.
+; After startup, the first report contains the initial stable pin state.
 ;
-; X register holds the buttons state during the debouncing process
-; Y register has two roles:
-; - holds the current value of measured pins that can be compared with X to determine the change
-; - holds debouncing loop counter
-; ISR captures the state of pins. Its shift-out isolates monitored pins.
-; OSR is used as a scratch register that preserves the current loop counter when Y register changes between its roles.
-;   The state machine must be configured to have no output pins.
+; X holds the candidate pin state being debounced. Y holds either the latest sample for comparison with X or the loop
+; counter. OSR temporarily saves the counter while Y holds a sample. ISR captures GPIO input bits; shifting isolates the
+; monitored group. The state machine does not use output pins.
 ;
 
 
@@ -65,31 +38,31 @@
 
 
 debounce:
-    ; get the current state of monitored pins
+    ; Start a fresh debounce interval from the current input state.
     set     y,      31                  ; debounce loop counter
     mov     isr,    pins                ; get pins state
-    in      null,   SHIFT_OUT           ; leave only `NO_PINS` bits in the ISR. It assumes ISR shifts to the left, and it is right padded with 0s.
+    in      null,   SHIFT_OUT           ; Shift so only the monitored pin group remains.
     mov     x,      isr                 ; X holds only bits we are interested in
-    ; the following loop detects if the current value is stable
+    ; Repeat the sample-and-compare loop for the full debounce interval.
 loop:
     mov     osr,    y                   ; use OSR as a temporary storage
     mov     isr,    pins                ; get current pins state
-    in      null,   SHIFT_OUT           ; leave only `NO_PINS` bits in the ISR. It assumes ISR shifts to the left, and it is right padded with 0s.
-    mov     y,      isr                 ; Y holds onlybits we are interested in
-    jmp     x!=y    debounce            ; if X!=Y, the state of monitored pins has changed and we have to start again the debouncing process
+    in      null,   SHIFT_OUT           ; Isolate the monitored pin group.
+    mov     y,      isr                 ; Y holds the latest monitored pin state.
+    jmp     x!=y    debounce            ; Restart if the input state changed.
     mov     y,      osr                 ; restore counter into Y register
     jmp     y--     loop                ; repeat checking if the pins state is stable
-    ; if this point is reached we have a new stable value that can be reported to the application
+    ; The sampled state stayed unchanged for the full interval; report it to the application.
 done:
-    mov     isr,    x                   ; load pins state into ISR to be pushed to RX-FIFO
-    push    block                       ; push pins state to RX-FIFO; block if full
-    irq     wait    0   rel             ; signal to the CPU that the pins state is ready to be read from RX-FIFO
-    ; at this point the application has processed the pushed value, and PIO program must wait for that value to change
+    mov     isr,    x                   ; Move the stable state into ISR for the FIFO push.
+    push    block                       ; Queue the state; wait if the RX FIFO is full.
+    irq     wait    0   rel             ; Signal the CPU and wait for its IRQ handler to clear this flag.
+    ; After the handler consumes the report, wait until the pin state changes before debouncing again.
 .wrap_target
-    mov     isr,    pins                ; get pin values
-    in      null,   SHIFT_OUT           ; leave only m bits in the ISR. It assumes ISR shifts to the left.
-    mov     y,      isr                 ; X holds only m bits we are interested in
-    jmp     x!=y    debounce            ; if X!=Y, the value has change so we should start the debouncing process again
+    mov     isr,    pins                ; Read the current GPIO input state.
+    in      null,   SHIFT_OUT           ; Isolate the monitored pin group.
+    mov     y,      isr                 ; Y holds the current monitored state.
+    jmp     x!=y    debounce            ; Begin a new debounce interval after a state change.
 .wrap
 
 % c-sdk {

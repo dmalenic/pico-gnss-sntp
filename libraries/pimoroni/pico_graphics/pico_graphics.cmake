@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Damir Maleničić
+# Modified fork of code originally by Pimoroni Ltd.
+# Original copyright holder: Pimoroni Ltd.
+#
 if(NOT TARGET bitmap_fonts)
     include(${CMAKE_CURRENT_LIST_DIR}/../bitmap_fonts/bitmap_fonts.cmake)
 endif()

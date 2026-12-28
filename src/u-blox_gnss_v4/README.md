@@ -4,7 +4,7 @@ The PVT demo displays the latest NAV-PVT timestamp in local ISO 8601 form (`YYYY
 centered local-time clock, and latitude, longitude, and mean-sea-level altitude on a Pimoroni Pico Display Pack 2.8. The
 original serial output remains enabled.
 
-On Pico W and Pico 2 W, the display requests the POSIX timezone string from DHCP option 100 and uses it when the
+On Pico-W and Pico2-W, the display requests the POSIX timezone string from DHCP option 100 and uses it when the
 server provides a valid value. On Pico and Pico 2, or when DHCP omits the option or supplies an invalid value, the
 display uses the built-in `TZ_STRING` fallback (`CET-1CEST,M3.5.0,M10.5.0/3`). Standard/DST abbreviations, UTC
 offsets, and `M`, `J`, or numeric transition rules are supported. The date line's numeric UTC offset has minute
@@ -19,7 +19,7 @@ valid SNTP reply, then advances from the monotonic hardware timer between SNTP u
 32-bit Unix seconds, so the client clock cannot represent dates after the 2106 Unix-time rollover, even though the
 calendar conversion routines support later Gregorian years.
 
-When GNSS initialization succeeds on Pico W or Pico 2 W, the demo instead starts a primary SNTP server on UDP port 123;
+When GNSS initialization succeeds on Pico-W or Pico2-W, the demo instead starts a primary SNTP server on UDP port 123;
 the client is not started in this mode. Replies are sent only to valid client-mode SNTP requests from the Wi-Fi
 interface's IPv4 subnet. The server requires a fully resolved NAV-PVT sample and a qualified PPS edge, and drops
 requests if no qualified PPS has arrived within 1.2 seconds. It keeps its last time anchor during a PPS outage, but
@@ -43,8 +43,19 @@ Run the check with the board name and its linked ELF, for example:
 python3 src/u-blox_gnss_v4/tests/check_gnss_ram_placement.py pico2_w build_pico2_w/src/u-blox_gnss_v4/u-blox_gnss_demo.elf
 ```
 
-Connect the GNSS module to UART0 using TX GP0 and RX GP1: Pico GP0/TX to the module RX, Pico GP1/RX to the module TX,
-and connect ground. The demo uses USB for standard I/O.
+Connect the GNSS module's TX to Pico GP1/RX and its RX to Pico GP0/TX (UART0), and connect the grounds. In the tested
+setup, Pico VSYS powers the NEO-F10N board's 5V input; when the Pico is powered over USB, VSYS is approximately the USB
+input voltage minus the protection-diode drop. For other GNSS boards, use a supply within the board's specified input
+range. Connect the GNSS board's PPS output to Pico GP2.
+
+When using the NEO-F10N board's UART pins instead of its USB connector, SparkFun recommends cutting the `USB-TX` and
+`USB-RX` jumpers to prevent UART contention. See the [SparkFun hardware guide](https://docs.sparkfun.com/SparkFun_u-blox_NEO-F10N/hardware_overview/).
+
+On RP2350 A2 boards affected by Erratum E9 (Pull-down lock-up), the workaround may require an 8.2 kΩ or smaller
+pull-down resistor from GP2 to ground, in parallel with the PPS connection. Check that the GNSS board's PPS output can
+drive this additional load; later RP2350 revisions may not need the workaround.
+
+The demo uses Pico USB for standard I/O.
 
 The display uses the existing ST7789 SPI configuration from the Pico Display 2.8 example. Standalone host calendar,
 SNTP-client-clock, and SNTP-server protocol tests can be run with:
