@@ -80,18 +80,44 @@ python3 src/u-blox_gnss_v4/tests/sntp_client.py <server-ip>
 
 The client treats no response within one second as a dropped request. Check that the board started with GNSS detected, the receiver has a valid time fix, and PPS is being received before testing the server. Host calendar and SNTP protocol tests, and the RAM-placement check are documented in the [application README](src/u-blox_gnss_v4/README.md).
 
-## Project layout
+## How it is organized
 
-```text
-common/                         Shared utilities and Pimoroni fonts
-drivers/pimoroni/               Display Pack buttons, RGB LED, and ST7789 drivers
-libraries/pimoroni/             Display, graphics, and font libraries
-libraries/SparkFun/             Pico SDK port of the SparkFun u-blox GNSS library
-resources/                      Timezone-data resources and generation tools
-src/pico_display_28_demos/      Display Pack demo applications
-src/u-blox_gnss_v4/              Clock application, tests, and application README
-build-all.sh                    Build already-configured board build directories
-rebuild-all.sh                  Reconfigure and rebuild all boards (destructive to build directories)
-```
+The project layout follows the [Pimoroni Pico](https://github.com/pimoroni/pimoroni-pico) project layout, with the clock application and required third-party drivers and libraries included in this repository.
 
-The layout follows the [Pimoroni Pico](https://github.com/pimoroni/pimoroni-pico) project, with the clock application and required third-party drivers and libraries included in this repository.
++ [CMakeLists.txt](CMakeLists.txt) — top-level build configuration, board/Wi-Fi setup, SDK checks, and shared compiler settings.
++ [common/](common/) — shared Pimoroni buses, I²C helpers, fonts, and pin definitions.
++ [drivers/](drivers/) — ST7789 display, buttons, debouncer, and RGB LED drivers.
++ [libraries/](libraries/) — graphics/fonts and a Pico-port of the SparkFun u-blox GNSS library.
++ [src/u-blox_gnss_v4/](src/u-blox_gnss_v4/) — the clock application and its tests.
++ [src/pico_display_28_demos/](src/pico_display_28_demos/) — smaller display-library demos.
++ [resources/](resources/) — tooling, and a generated CSV of POSIX timezone strings.
++ [rebuild-all.sh](rebuild-all.sh) — reconfigures and builds all four board variants; it destructively removes each build directory.
+
+## Main entry points
+
+The firmware entry point is gnss_demo_pvt.cpp:
+
+* `setup()` initializes USB stdio, the display, Wi-Fi if applicable, PPS monitoring, and GNSS.
+* `loop()` processes NAV-PVT packets, correlates them with PPS pulses, updates the SNTP role, and redraws the display.
+* `main()` calls setup() once, then repeats loop() indefinitely.
+* The executable is named `u-blox_gnss_demo` and is built from [src/u-blox_gnss_v4/CMakeLists.txt](src/u-blox_gnss_v4/CMakeLists.txt).
+
+## Important runtime modules are:
+
+* [gnss_navpvt.cpp](src/u-blox_gnss_v4/gnss_navpvt.cpp) — configures the GNSS UART and extracts position/time from UBX NAV-PVT messages.
+* [gnss_pps.cpp](src/u-blox_gnss_v4/gnss_pps.cpp) — monitors the PPS GPIO using PIO on the second core and preserves timing snapshots.
+* [lwip_sntp_server_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_server_conn.cpp) — receives local-subnet UDP/123 requests and applies PPS-derived clock validity.
+* [sntp_server_protocol.cpp](src/u-blox_gnss_v4/sntp_server_protocol.cpp) — validates requests and constructs SNTP packets.
+* [lwip_sntp_client_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp) — fallback lwIP SNTP client and monotonic time anchor.
+* [callendar.cpp](src/u-blox_gnss_v4/callendar.cpp) — Gregorian calendar, Unix conversion, and POSIX timezone/DST handling.
+* [gnss_display.cpp](src/u-blox_gnss_v4/gnss_display.cpp) — ST7789 clock rendering, position fields, startup states, and palette buttons.
+
+## Short reading path
+
+* [README.md](README.md) — hardware modes and build workflow.
+* [src/u-blox_gnss_v4/CMakeLists.txt](src/u-blox_gnss_v4/CMakeLists.txt) — which sources and SDK libraries form the firmware.
+* [gnss_demo_pvt.cpp](src/u-blox_gnss_v4/gnss_demo_pvt.cpp) — startup and overall control flow.
+* [gnss_navpvt.cpp](src/u-blox_gnss_v4/gnss_navpvt.cpp) and [gnss_pps.cpp](src/u-blox_gnss_v4/gnss_pps.cpp) — time sources and synchronization.
+* [lwip_sntp_server_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_server_conn.cpp) and [lwip_sntp_client_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp) — network modes.
+* [callendar.cpp](src/u-blox_gnss_v4/callendar.cpp) and [gnss_display.cpp](src/u-blox_gnss_v4/gnss_display.cpp) — time conversion and presentation.
+* [src/u-blox_gnss_v4/tests/](src/u-blox_gnss_v4/tests/) — protocol, calendar, timezone, formatting, and placement checks.

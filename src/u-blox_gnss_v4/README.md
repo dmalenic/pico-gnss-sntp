@@ -21,11 +21,11 @@ calendar conversion routines support later Gregorian years.
 
 When GNSS initialization succeeds on Pico-W or Pico2-W, the demo instead starts a primary SNTP server on UDP port 123;
 the client is not started in this mode. Replies are sent only to valid client-mode SNTP requests from the Wi-Fi
-interface's IPv4 subnet. The server requires a fully resolved NAV-PVT sample and a qualified PPS edge, and drops
+interface's IPv4 subnet. The server requires a fully resolved NAV-PVT sample, and a qualified PPS edge, and drops
 requests if no qualified PPS has arrived within 1.2 seconds. It keeps its last time anchor during a PPS outage, but
 does not serve from it; a valid NAV-PVT sample associated with a resumed PPS sequence re-establishes the clock.
 Association assumes the NAV-PVT sample describes the UTC second at the latest PPS edge and reaches the Pico within
-800 ms of its reported fractional second. The NAV-PVT output rate remains 1 Hz. GNSS module absence at startup keeps
+800 ms of its reported fractional second. The NAV-PVT output rate remains 1 Hz. GNSS module absence at a startup keeps
 the server inactive and retains the SNTP client fallback.
 
 `NormalizedTimestamp::dayOfWeek` reports the weekday of the normalized local date as a `DayOfWeek` enum (`Sunday`
@@ -69,6 +69,6 @@ g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/callendar.cpp src/u-blox
 build_pico2/sntp_server_test
 ```
 
-After loading the firmware on a Wi-Fi board with a GNSS module and a UTC-aligned 1 Hz PPS signal, send one request
+After loading the firmware on a Wi-Fi board with a GNSS module, and a UTC-aligned 1 Hz PPS signal, send one request
 from a Linux host on the same subnet with `python3 src/u-blox_gnss_v4/tests/sntp_client.py <server-ip>`. The client
 prints its request and response timestamps and fields, or reports a dropped request after one second.
