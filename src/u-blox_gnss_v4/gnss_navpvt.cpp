@@ -47,6 +47,13 @@ namespace gnss_navpvt
             }
         }
 
+        if (!rv)
+        {
+            printf("{ event: \"u-blox GNSS module detection failed.\" }\n");
+            printf("{ event: \"Operationg as SNTP client.\" }\n");
+            return false;
+        }
+
         // Enable UBX output (OUTPROT) on UART1 - needed for the periodic NAV-PVT. This also turns off NMEA and RTCM3 output
         rv &= gnss.setUART1Output(COM_TYPE_UBX, VAL_LAYER_RAM);
         //Set the UART1 port to output UBX only (turn off NMEA noise)
