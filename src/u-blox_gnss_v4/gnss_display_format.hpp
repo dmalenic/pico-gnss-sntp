@@ -16,6 +16,7 @@ namespace gnss_display
 {
     constexpr int DISPLAY_WIDTH = pimoroni::PicoDisplay28::WIDTH;
     constexpr int DISPLAY_HEIGHT = pimoroni::PicoDisplay28::HEIGHT;
+    constexpr int ISO_DATE_LEFT = 10;
     constexpr int DATE_TOP = 10;
     constexpr int DATE_HEIGHT = 18;
     constexpr int CLOCK_TOP = 50;

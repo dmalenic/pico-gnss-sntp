@@ -150,6 +150,12 @@ namespace gnss_display
             }
         }
 
+        /** Draw text left aligned horizontally at x, y using the current font and the given scale. */
+        void drawTextLeftAligned(const std::string& text, const int x, const int y, const float scale)
+        {
+            graphics.text(text, Point(x, y), DISPLAY_WIDTH, scale);
+        }
+
         /** Draw text centered horizontally at y using the current font and the given scale. */
         void drawTextCentered(const std::string& text, const int y, const float scale)
         {
@@ -172,9 +178,9 @@ namespace gnss_display
 
             graphics.set_font(&font8);
             graphics.set_pen(display_state.current_pallet.gnss_info_color);
-            drawTextCentered(display_state.last_iso8601_text, DATE_TOP, 2);
+            drawTextLeftAligned(display_state.last_iso8601_text, ISO_DATE_LEFT, DATE_TOP, 2);
             const int isoTextWidth = graphics.measure_text(display_state.last_iso8601_text, 2);
-            drawTextLeft(display_state.current_timezone, DATE_TOP + DATE_HEIGHT, isoTextWidth, 2);
+            drawTextLeftAligned(display_state.current_timezone, DATE_TOP + DATE_HEIGHT, isoTextWidth, 2);
 
             drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
 
@@ -182,21 +188,16 @@ namespace gnss_display
             {
                 graphics.set_font(&font8);
                 graphics.set_pen(display_state.current_pallet.gnss_info_color);
-                const int positionWidth = std::max({
+                // determine the positionWidth on the first call and add 10% compensation for proportional font
+                static const int positionWidth = std::max({
                     graphics.measure_text(display_state.last_latitude_text, 2),
                     graphics.measure_text(display_state.last_longitude_text, 2),
                     graphics.measure_text(display_state.last_altitude_text, 2)
-                });
-                // const int positionLeft = (DISPLAY_WIDTH - positionWidth) / 2;
+                }) * 11 / 10;
                 drawTextLeft(display_state.last_latitude_text, POSITION_TOP, positionWidth, 2);
-                // graphics.text(display_state.last_latitude_text, Point(positionLeft, POSITION_TOP), DISPLAY_WIDTH, 2);
                 drawTextLeft(display_state.last_longitude_text, POSITION_TOP + POSITION_LINE_HEIGHT, positionWidth, 2);
-                // graphics.text(display_state.last_longitude_text, Point(positionLeft, POSITION_TOP + POSITION_LINE_HEIGHT),
-                //               DISPLAY_WIDTH, 2);
                 drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth,
                              2);
-                // graphics.text(display_state.last_altitude_text,
-                //               Point(positionLeft, POSITION_TOP + 2 * POSITION_LINE_HEIGHT), DISPLAY_WIDTH, 2);
             }
 
             display.update(&graphics);
