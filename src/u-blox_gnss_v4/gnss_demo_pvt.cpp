@@ -15,6 +15,7 @@
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
 #include "lwip_sntp_client_conn.hpp"
 #include "lwip_sntp_server_conn.hpp"
+#include "sntp_event_log.hpp"
 #endif
 
 static bool gnss_present = false;
@@ -32,8 +33,11 @@ static void setup()
 {
     stdio_init_all();
 
+    puts("{ info: \"u-blox_gnss_demo starting\" }");
+
     gnss_display::initialize();
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+    sntp_event_log::initialize();
     gnss_display::show_module_init_status_msg("Waiting for Wi-Fi connection...");
     if (!lwip_sntp_cli::lwip_conn_init())
     {
@@ -52,7 +56,6 @@ static void setup()
         {
             panic("{ fatal: \"GNSS SNTP server initialization failed.\" }");
         }
-        printf("{ event: \"Started SNTP server\" }");
 #endif
     }
     else
@@ -98,16 +101,16 @@ static void loop()
         const uint64_t last_navpvt_us = gnss_pps::pps_record[pps_record_idx].last_navpvt_us;
         critical_section_exit(&gnss_pps::critical_section_pps_record);
 
-        printf("\n{ cyc_cnt_dif: %" PRIi32
+        printf("\n{ info: { cyc_cnt_dif: %" PRIi32
                ", pps_rec_idx: %" PRIu32
                ", cpu_cyc_per_sec: %" PRIu32
                ", pio_cyc_per_sec: %" PRIu32
-               ", cyc_cnt_for_lst_pps_sig: %" PRIu32
-               ", cyc_cnt_for_lst_navpvt_rd: %" PRIu32
+               ", cyc_cnt_lst_pps_sig: %" PRIu32
+               ", cyc_cnt_lst_navpvt_rd: %" PRIu32
                ", lst_pps_us: %llu, lst_navpvt_us: %llu, dif: %lld"
                ", cor_ns: %" PRIi32
-               ", valid { dt: %s, tm: %s, fully_rslvd: %s }"
-               ", fixType: \"%s\" }\n",
+               ", valid: { dt: %s, tm: %s, fully_rslvd: %s }"
+               ", fixType: \"%s\" } }\n",
                gnss_pps::cpu_cycle_counter_core_diff, // cpu cycle counter difference between core1 and core 2
                pps_record_idx,
                cpu_cycle_count_per_second,
@@ -153,7 +156,7 @@ static void loop()
             {
                 if (!pps_available)
                 {
-                    printf("{ event: \"PPS signal available\" }\n");
+                    printf("{ info: \"PPS signal available\" }\n");
                     pps_available = true;
                 }
                 static int32_t max_delta = 0;
@@ -167,9 +170,9 @@ static void loop()
                 }
                 // some statistics
                 const uint64_t now = time_us_64();
-                printf("{ dif_pio_cyc_vs_cpu_cyc: %" PRIi32 ", max_dif: %" PRIi32
+                printf("{ info: { dif_pio_cyc_vs_cpu_cyc: %" PRIi32 ", max_dif: %" PRIi32
                        ", prev_pps_us: %llu, last_pps_us: %llu"
-                       ", from_idle_us: %lld, to_now: %lld, core1_process_time: %lld, unit: \"[us]\" } \n",
+                       ", from_idle_us: %lld, to_now: %lld, core1_process_time: %lld, unit: \"[us]\" } }\n",
                        delta, max_delta, prev_pps_us, last_pps_us,
                        idle_us, now, absolute_time_diff_us(idle_us, now));
                 prev_pps_us = last_pps_us;
@@ -178,7 +181,7 @@ static void loop()
             {
                 if (pps_available)
                 {
-                    printf("{ event: \"PPS signal NOT available\" }\n");
+                    printf("{ info: \"PPS signal NOT available\" }\n");
                     pps_available = false;
                 }
             }
@@ -210,6 +213,9 @@ static void loop()
     }
 
     gnss_display::handle_button_press();
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+    sntp_event_log::log_one();
+#endif
 }
 
 static void idle()

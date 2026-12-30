@@ -24,9 +24,18 @@ the client is not started in this mode. Replies are sent only to valid client-mo
 interface's IPv4 subnet. The server requires a fully resolved NAV-PVT sample, and a qualified PPS edge, and drops
 requests if no qualified PPS has arrived within 1.2 seconds. It keeps its last time anchor during a PPS outage, but
 does not serve from it; a valid NAV-PVT sample associated with a resumed PPS sequence re-establishes the clock.
-Association assumes the NAV-PVT sample describes the UTC second at the latest PPS edge and reaches the Pico within
-800 ms of its reported fractional second. The NAV-PVT output rate remains 1 Hz. GNSS module absence at a startup keeps
-the server inactive and retains the SNTP client fallback.
+The clock associates each NAV-PVT timestamp with either the latest PPS edge, or the immediately preceding edge, choosing
+the matching second whose inferred sample-to-receive latency is at most 800 ms. This also handles negative fractional
+corrections, which normalize to a time just before the reported second and can arrive just after its PPS edge. The NAV-PVT
+output rate remains 1 Hz. GNSS module absence at the startup keeps the server inactive and retains the SNTP client
+fallback.
+
+SNTP request/response outcomes are queued by `sntp_event_log.cpp` in a synchronized 64-entry circular buffer; the
+client and server callbacks do not print packet logs directly. Each main-loop pass prints at most one event, including
+its UTC timestamp (or `unavailable` until a valid clock exists), counterparty IP address, outcome, and whether that
+entry filled the queue. If only one slot remains, the next packet event is replaced with a buffer-full marker, and
+further events are dropped while the queue is full. Wi-Fi radio initialization and station connection live in the
+separate `wifi_conn.cpp` module; the SNTP client configures its DHCP NTP fallback before the connection begins.
 
 `NormalizedTimestamp::dayOfWeek` reports the weekday of the normalized local date as a `DayOfWeek` enum (`Sunday`
 through `Saturday`, numbered 0 through 6).
@@ -63,8 +72,12 @@ SNTP-client-clock, and SNTP-server protocol tests can be run with:
 ```sh
 g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/tests/gnss_calendar_range_test.cpp -o build_pico2/gnss_calendar_range_test
 build_pico2/gnss_calendar_range_test
-g++ -std=c++17 -Wall -Wextra -Werror -DCURRENT_TARGET_PICO_W -DWIFI_SSID=\\"host\\" -DWIFI_PASSWORD=\\"host\\" -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp src/u-blox_gnss_v4/tests/callendar_sntp_test.cpp -o build_pico2/callendar_sntp_test
+g++ -std=c++17 -Wall -Wextra -Werror -DCURRENT_TARGET_PICO_W -DWIFI_SSID=\\"host\\" -DWIFI_PASSWORD=\\"host\\" -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp src/u-blox_gnss_v4/wifi_conn.cpp src/u-blox_gnss_v4/tests/callendar_sntp_test.cpp -o build_pico2/callendar_sntp_test
 build_pico2/callendar_sntp_test
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/sntp_event_log.cpp src/u-blox_gnss_v4/tests/sntp_event_log_test.cpp -o build_pico2/sntp_event_log_test
+build_pico2/sntp_event_log_test
+g++ -std=c++17 -Wall -Wextra -Werror -DCURRENT_TARGET_PICO_W -Isrc/u-blox_gnss_v4/tests/fakes -Isrc/u-blox_gnss_v4 src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/sntp_event_log.cpp src/u-blox_gnss_v4/lwip_sntp_client_observer.cpp src/u-blox_gnss_v4/tests/lwip_sntp_client_observer_test.cpp -o build_pico2/lwip_sntp_client_observer_test
+build_pico2/lwip_sntp_client_observer_test
 g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/sntp_server_protocol.cpp src/u-blox_gnss_v4/tests/sntp_server_test.cpp -o build_pico2/sntp_server_test
 build_pico2/sntp_server_test
 ```

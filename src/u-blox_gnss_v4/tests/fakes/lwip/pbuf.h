@@ -7,6 +7,8 @@
 
 #include "lwip/dhcp.h"
 
+#include <cstring>
+
 struct pbuf
 {
     pbuf* next = nullptr;

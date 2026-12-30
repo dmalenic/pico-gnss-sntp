@@ -42,15 +42,15 @@ namespace gnss_navpvt
             rv = gnss.begin(uart0, 38400, 0, 1);
             if (!rv)
             {
-                printf("{ event: \"u-blox GNSS module not detected. Retrying...\" }\n");
+                printf("{ info: \"u-blox GNSS module not detected. Retrying...\" }\n");
                 sleep_ms(1000);
             }
         }
 
         if (!rv)
         {
-            printf("{ event: \"u-blox GNSS module detection failed.\" }\n");
-            printf("{ event: \"Operationg as SNTP client.\" }\n");
+            printf("{ info: \"u-blox GNSS module detection failed.\" }\n");
+            printf("{ info: \"Operationg as SNTP client.\" }\n");
             return false;
         }
 
@@ -66,17 +66,17 @@ namespace gnss_navpvt
         // Enable periodic ("automatic") NAV-PVT messages on UART1: every navigation epoch, with implicit update
         rv &= gnss.setAutoUBXrate("NAV", "PVT", 1, true, VAL_LAYER_RAM);
         if (rv == true)
-            printf("{ event: \"setAutoUBXrate(\"NAV\", \"PVT\") succeeded\" }\n");
+            printf("{ info: \"setAutoUBXrate(\"NAV\", \"PVT\") succeeded\" }\n");
         else
             panic("{ fatal: \"setAutoUBXrate(\"NAV\", \"PVT\") failed!\" }\n");
 
         // Read back the NAV-PVT output rate for each port. We expect UART1: 1
-        printf("{ NAV-PVT_output_rate: {");
+        printf("{ info: { NAV-PVT_output_rate: {");
         printPVTRate("I2C", UBLOX_CFG_MSGOUT_UBX_NAV_PVT_I2C);
         printPVTRate("SPI", UBLOX_CFG_MSGOUT_UBX_NAV_PVT_SPI);
         printPVTRate("UART1", UBLOX_CFG_MSGOUT_UBX_NAV_PVT_UART1);
         printPVTRate("UART2", UBLOX_CFG_MSGOUT_UBX_NAV_PVT_UART2);
-        printf(" }\n");
+        printf(" } }\n");
 
         // rv &= gnss.saveConfigSelective(VAL_CFG_SUBSEC_IOPORT); //Optional: save (only) the communications port settings to flash and BBR
 

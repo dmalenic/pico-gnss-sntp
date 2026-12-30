@@ -23,8 +23,8 @@
 #define SNTP_MAX_SERVERS            LWIP_DHCP_MAX_NTP_SERVERS
 #define SNTP_GET_SERVERS_FROM_DHCP  LWIP_DHCP_GET_NTP_SRV
 #define SNTP_SERVER_DNS             1
-// show debug information from the lwIP/SNTP application
-#define SNTP_DEBUG                  LWIP_DBG_ON
+// SNTP packet outcomes are reported through the application's deferred event log.
+#define SNTP_DEBUG                  LWIP_DBG_OFF
 #define SNTP_PORT                   LWIP_IANA_PORT_SNTP
 // verify IP addresses and port numbers of received packets
 #define SNTP_CHECK_RESPONSE         2

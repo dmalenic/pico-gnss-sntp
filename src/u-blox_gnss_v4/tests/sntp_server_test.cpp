@@ -79,6 +79,24 @@ namespace
         assert(!clock.update_from_gnss(timestamp(3), 7999999, pps));
     }
 
+    void testNegativeCorrectionReceivedAfterNextPps()
+    {
+        sntp_server::Clock clock;
+        sntp_server::UtcTime output{};
+        const auto correctedTimestamp = timestamp(0, -165231);
+        const sntp_server::PpsSnapshot latestPps{6000000, 101, 0};
+
+        assert(clock.update_from_gnss(correctedTimestamp, 6067837, latestPps));
+        assert(clock.get_time(6100000, latestPps, &output));
+        assert(output.seconds == JANUARY_1_2024 && output.microseconds == 100000);
+
+        sntp_server::Clock unavailablePrecedingPps;
+        assert(!unavailablePrecedingPps.update_from_gnss(correctedTimestamp, 6067837, {6000000, 1, 0}));
+
+        sntp_server::Clock lateSample;
+        assert(!lateSample.update_from_gnss(correctedTimestamp, 6900000, latestPps));
+    }
+
     void testPacketFormatAndSubnet()
     {
         std::array<uint8_t, sntp_server::NTP_PACKET_SIZE> request{};
@@ -122,5 +140,6 @@ int main()
 {
     testCalendarConversion();
     testPpsClockAndRecovery();
+    testNegativeCorrectionReceivedAfterNextPps();
     testPacketFormatAndSubnet();
 }

@@ -95,7 +95,7 @@ namespace gnss_pps
     {
         void init_pps_pio(gpio_pps_pio_handler_core2_t* pps_pio_handler)
         {
-            printf("{ event: \"Initializing PIO PPS\" }\n");
+            printf("{ info: \"Initializing PIO PPS\" }\n");
             int pio_sm, pio_offset;
             PIO pio;
 
@@ -142,7 +142,7 @@ namespace gnss_pps
                 }
 #endif
             }
-            printf("{ event: \"Loaded GNSS_PPS PIO program\", pio: \"%s\", state_machine: %d, offset: %d }\n",
+            printf("{ info: \"Loaded GNSS_PPS PIO program\", pio: \"%s\", state_machine: %d, offset: %d }\n",
                    pio == pio0 ? "pio0" : pio == pio1 ? "pio1" : "pio2", pio_sm, pio_offset);
 
             // configure PIO state machine
@@ -163,7 +163,7 @@ namespace gnss_pps
             // push pio and sm information
             multicore_fifo_push_blocking_inline(reinterpret_cast<uint32_t>(pio));
             multicore_fifo_push_blocking_inline(static_cast<uint32_t>(pio_sm));
-            printf("{ event: \"Started PPS PIO monitoring on core 2\" }\n");
+            printf("{ info: \"Started PPS PIO monitoring on core 2\" }\n");
         }
 
         bool push_core2_state()

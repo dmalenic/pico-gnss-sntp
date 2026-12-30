@@ -37,6 +37,9 @@
 .idea
 releases/
 
+# Logs
+*.log
+
 # Apple filesystem cruft
 .DS_Store
 venv

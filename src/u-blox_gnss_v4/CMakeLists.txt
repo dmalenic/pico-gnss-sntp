@@ -15,8 +15,11 @@ if (PICO_BOARD STREQUAL "pico2_w")
             callendar.cpp
             lwip_dhcp_timezone.cpp
             lwip_sntp_client_conn.cpp
+            lwip_sntp_client_observer.cpp
             lwip_sntp_server_conn.cpp
             sntp_server_protocol.cpp
+            sntp_event_log.cpp
+            wifi_conn.cpp
             lwip_sntp_server_conn.hpp
     )
 
@@ -48,8 +51,11 @@ elseif (PICO_BOARD STREQUAL "pico_w")
             callendar.cpp
             lwip_dhcp_timezone.cpp
             lwip_sntp_client_conn.cpp
+            lwip_sntp_client_observer.cpp
             lwip_sntp_server_conn.cpp
             sntp_server_protocol.cpp
+            sntp_event_log.cpp
+            wifi_conn.cpp
             lwip_sntp_server_conn.hpp
     )
 
@@ -69,6 +75,13 @@ else ()
 
     pico_generate_pio_header(${OUTPUT_NAME} ${CMAKE_CURRENT_LIST_DIR}/gnss_pps.pio)
 
+endif ()
+
+if (PICO_BOARD STREQUAL "pico2_w" OR PICO_BOARD STREQUAL "pico_w")
+    target_link_options(${OUTPUT_NAME} PRIVATE
+            "-Wl,--wrap=udp_sendto"
+            "-Wl,--wrap=udp_recv"
+    )
 endif ()
 
 

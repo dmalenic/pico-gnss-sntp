@@ -75,11 +75,13 @@ namespace
 
     void testDhcpNtpFallbackOrdering()
     {
-        assert(callOrder.size() >= 4);
-        assert(callOrder[0] == "fallback-server");
-        assert(callOrder[1] == "dhcp-ntp-enabled");
-        assert(callOrder[2] == "station-mode");
-        assert(callOrder[3] == "wifi-connect");
+        assert(callOrder.size() == 6);
+        assert(callOrder[0] == "cyw43-init");
+        assert(callOrder[1] == "led-off");
+        assert(callOrder[2] == "fallback-server");
+        assert(callOrder[3] == "dhcp-ntp-enabled");
+        assert(callOrder[4] == "station-mode");
+        assert(callOrder[5] == "wifi-connect");
         assert(fallbackServer == "pool.ntp.org");
 
         callOrder.clear();
@@ -114,6 +116,7 @@ void critical_section_exit(critical_section_t* section)
 
 int cyw43_arch_init()
 {
+    callOrder.emplace_back("cyw43-init");
     return 0;
 }
 
@@ -127,6 +130,7 @@ void cyw43_arch_lwip_end()
 
 void cyw43_arch_gpio_put(int, bool)
 {
+    callOrder.emplace_back("led-off");
 }
 
 void cyw43_arch_enable_sta_mode()

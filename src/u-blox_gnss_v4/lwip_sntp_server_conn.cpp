@@ -6,6 +6,7 @@
 #include "lwip_sntp_server_conn.hpp"
 
 #include "gnss_pps.hpp"
+#include "sntp_event_log.hpp"
 #include "sntp_server_protocol.hpp"
 
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
@@ -20,7 +21,6 @@
 #include "pico/cyw43_arch.h"
 
 #include <array>
-#include <cstdio>
 
 namespace
 {
@@ -29,6 +29,29 @@ namespace
     bool server_started = false;
     udp_pcb* server_pcb = nullptr;
     sntp_server::Clock server_clock;
+
+    sntp_event_log::IpAddress copy_ip_address(const ip_addr_t* address)
+    {
+        sntp_event_log::IpAddress copied{};
+        if (address != nullptr && IP_IS_V4(address))
+        {
+            const ip4_addr_t* ipv4 = ip_2_ip4(address);
+            copied.version = sntp_event_log::IpVersion::ipv4;
+            copied.bytes[0] = ip4_addr1(ipv4);
+            copied.bytes[1] = ip4_addr2(ipv4);
+            copied.bytes[2] = ip4_addr3(ipv4);
+            copied.bytes[3] = ip4_addr4(ipv4);
+        }
+        return copied;
+    }
+
+    void post_server_event(const sntp_event_log::EventType type,
+                           const sntp_event_log::IpAddress& counterparty, const bool successful,
+                           const sntp_server::UtcTime& timestamp, const bool utc_available)
+    {
+        sntp_event_log::post(type, counterparty, successful, utc_available,
+                             timestamp.seconds, timestamp.microseconds);
+    }
 
     bool get_server_clock_time(const uint64_t nowUs, sntp_server::UtcTime* time,
                                sntp_server::UtcTime* referenceTime)
@@ -67,46 +90,57 @@ namespace
         if (packet == nullptr)
             return;
 
+        const sntp_event_log::IpAddress peer = copy_ip_address(sourceAddress);
+        sntp_server::UtcTime referenceTime{};
+        sntp_server::UtcTime receiveTime{};
+        const bool utcAvailable = get_server_clock_time(time_us_64(), &receiveTime, &referenceTime);
+
+        const auto reject_request = [&]()
+        {
+            post_server_event(sntp_event_log::EventType::server_request_received, peer, false,
+                              receiveTime, utcAvailable);
+            pbuf_free(packet);
+        };
+
         if (packet->tot_len != sntp_server::NTP_PACKET_SIZE || sourcePort == 0 ||
             !source_is_local_subnet(sourceAddress))
         {
-            pbuf_free(packet);
+            reject_request();
             return;
         }
 
         std::array<uint8_t, sntp_server::NTP_PACKET_SIZE> request{};
         if (pbuf_copy_partial(packet, request.data(), request.size(), 0) != request.size() ||
-            !sntp_server::is_client_request(request.data(), request.size()))
+            !sntp_server::is_client_request(request.data(), request.size()) || !utcAvailable)
         {
-            pbuf_free(packet);
+            reject_request();
             return;
         }
 
-        sntp_server::UtcTime referenceTime{};
-        sntp_server::UtcTime receiveTime{};
         sntp_server::UtcTime transmitTime{};
-        if (const uint64_t receiveUs = time_us_64(); !get_server_clock_time(receiveUs, &receiveTime, &referenceTime))
-        {
-            pbuf_free(packet);
-            return;
-        }
-
         if (const uint64_t transmitUs = time_us_64(); !get_server_clock_time(transmitUs, &transmitTime, &referenceTime))
         {
-            pbuf_free(packet);
+            reject_request();
             return;
         }
 
         std::array<uint8_t, sntp_server::NTP_PACKET_SIZE> response{};
         sntp_server::build_server_response(request.data(), referenceTime, receiveTime, transmitTime, &response);
+        post_server_event(sntp_event_log::EventType::server_request_received, peer, true,
+                          receiveTime, true);
+
+        bool responseSent = false;
         if (pbuf* responsePacket = pbuf_alloc(PBUF_TRANSPORT, response.size(), PBUF_RAM); responsePacket != nullptr)
         {
             if (pbuf_take(responsePacket, response.data(), response.size()) == ERR_OK)
             {
-                udp_sendto(pcb, responsePacket, sourceAddress, sourcePort);
+                const err_t sendResult = udp_sendto(pcb, responsePacket, sourceAddress, sourcePort);
+                responseSent = sendResult == ERR_OK;
             }
             pbuf_free(responsePacket);
         }
+        post_server_event(sntp_event_log::EventType::server_response_sent, peer, responseSent,
+                          transmitTime, true);
         pbuf_free(packet);
     }
 }
@@ -126,7 +160,6 @@ namespace lwip_sntp_srv
         if (server_pcb == nullptr)
         {
             cyw43_arch_lwip_end();
-            std::puts("{ event: \"Failed to allocate SNTP server UDP PCB\" }");
             return false;
         }
 
@@ -135,14 +168,12 @@ namespace lwip_sntp_srv
             udp_remove(server_pcb);
             server_pcb = nullptr;
             cyw43_arch_lwip_end();
-            std::puts("{ event: \"Failed to bind SNTP server UDP port 123\" }");
             return false;
         }
 
         udp_recv(server_pcb, server_udp_receive, nullptr);
         cyw43_arch_lwip_end();
         server_started = true;
-        std::puts("{ event: \"GNSS SNTP server listening on UDP port 123\" }");
         return true;
     }
 
@@ -161,10 +192,8 @@ namespace lwip_sntp_srv
             gnssPps.continuityGeneration
         };
         critical_section_enter_blocking(&server_clock_critical_section);
-        const bool updated = server_clock.update_from_gnss(timestamp, navpvtReceivedUs, pps);
+        server_clock.update_from_gnss(timestamp, navpvtReceivedUs, pps);
         critical_section_exit(&server_clock_critical_section);
-        if (updated)
-            std::puts("{ event: \"GNSS time reference synchronized to PPS\" }");
     }
 }
 

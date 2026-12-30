@@ -15,5 +15,6 @@ namespace lwip_sntp_cli
     void lwip_sntp_client_start();
     std::string timezone_string();
     bool get_time_utc(uint64_t * seconds_ptr, uint32_t * microseconds_ptr);
+    uint32_t time_update_count();
 #endif
 }

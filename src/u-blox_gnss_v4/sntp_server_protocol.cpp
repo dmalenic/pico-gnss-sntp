@@ -43,12 +43,31 @@ namespace sntp_server
         if (!callendar::unixTimeFromTimestamp(timestamp, &gnssTime.seconds, &gnssTime.microseconds))
             return false;
 
-        const uint64_t navpvtDelayUs = navpvtReceivedUs - pps.lastPpsUs;
-        if (navpvtDelayUs < gnssTime.microseconds || navpvtDelayUs - gnssTime.microseconds > 800000)
+        const uint64_t latestPpsDelayUs = navpvtReceivedUs - pps.lastPpsUs;
+        uint64_t anchorPpsSequence = pps.sequence;
+        uint64_t navpvtLatencyUs;
+        if (latestPpsDelayUs >= gnssTime.microseconds)
+        {
+            navpvtLatencyUs = latestPpsDelayUs - gnssTime.microseconds;
+        }
+        else if (pps.sequence > 1)
+        {
+            const uint64_t precedingPpsDelayUs = latestPpsDelayUs + 1000000;
+            if (precedingPpsDelayUs < gnssTime.microseconds)
+                return false;
+            navpvtLatencyUs = precedingPpsDelayUs - gnssTime.microseconds;
+            anchorPpsSequence = pps.sequence - 1;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (navpvtLatencyUs > 800000)
             return false;
 
         anchorUnixSeconds_ = gnssTime.seconds;
-        anchorPpsSequence_ = pps.sequence;
+        anchorPpsSequence_ = anchorPpsSequence;
         anchorContinuityGeneration_ = pps.continuityGeneration;
         referenceTime_ = {gnssTime.seconds, 0};
         valid_ = true;

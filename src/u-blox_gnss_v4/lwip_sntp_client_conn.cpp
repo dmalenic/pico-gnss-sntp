@@ -5,36 +5,49 @@
 
 #include "lwip_sntp_client_conn.hpp"
 #include "lwip_dhcp_timezone.hpp"
+#include "wifi_conn.hpp"
 
 #include "hardware/timer.h"
 #include "pico/cyw43_arch.h"
 #include "pico/critical_section.h"
-#include "pico/stdlib.h"
 #include "lwip/apps/sntp.h"
 
-#include <cstdio>
-#include <cstring>
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+namespace
+{
+    constexpr char ntp_fallback_server[] = "pool.ntp.org";
+    uint32_t system_time_update_count = 0;
+}
+#endif
 
 static critical_section_t system_time_critical_section;
 static uint64_t system_time_utc_anchor_us;
 static uint64_t system_time_monotonic_anchor_us;
 static bool system_time_is_initialised;
-static constexpr char ntp_fallback_server[] = "pool.ntp.org";
 
 
 namespace lwip_sntp_cli
 {
 #if defined (CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
-    namespace
-    {
-        bool wifi_init_all(int n_attempts);
-    }
-
     bool lwip_conn_init()
     {
+        critical_section_init(&system_time_critical_section);
+        system_time_utc_anchor_us = 0;
+        system_time_monotonic_anchor_us = 0;
+        system_time_is_initialised = false;
+        system_time_update_count = 0;
         lwip_dhcp_timezone::reset();
-        const bool rv = wifi_init_all(5);
-        return rv;
+
+        if (!wifi_conn::initialize())
+            return false;
+
+        // Configure the fallback and enable DHCP NTP servers before the first lease is processed.
+        cyw43_arch_lwip_begin();
+        sntp_setservername(0, ntp_fallback_server);
+        sntp_servermode_dhcp(1);
+        cyw43_arch_lwip_end();
+
+        return wifi_conn::connect(5);
     }
 
     void lwip_sntp_client_start()
@@ -81,60 +94,9 @@ namespace lwip_sntp_cli
         return true;
     }
 
-    namespace
+    uint32_t time_update_count()
     {
-        bool wifi_init_all(const int n_attempts)
-        {
-            critical_section_init(&system_time_critical_section);
-            system_time_utc_anchor_us = 0;
-            system_time_monotonic_anchor_us = 0;
-            system_time_is_initialised = false;
-
-            // Initialise the Wi-Fi chip
-            if (cyw43_arch_init())
-            {
-                panic("{ fatal: \"Wi-Fi init failed\" }\n");
-            }
-
-            // Enable DHCP-provided NTP servers before the first DHCP lease is processed.
-            cyw43_arch_lwip_begin();
-            sntp_setservername(0, ntp_fallback_server);
-            sntp_servermode_dhcp(1);
-            cyw43_arch_lwip_end();
-
-            // on Pico-W the on-board LED is wired to the CYW43 chip, not to an RP2040 GPIO,
-            // so it can only be driven after cyw43_arch_init() (called in wifi_init_all())
-            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, false);
-
-            // Enable Wi-Fi station mode
-            cyw43_arch_enable_sta_mode();
-            if (strlen(reinterpret_cast<const char*>(WIFI_SSID)) == 0)
-            {
-                panic("{ fatal: \"Wi-Fi SSID is not defined\" }");
-            }
-            if (strlen(reinterpret_cast<const char*>(WIFI_PASSWORD)) == 0)
-            {
-                panic("{ fatal: \"Wi-Fi Password is not defined\" }");
-            }
-            for (int i = 0; i < n_attempts; ++i)
-            {
-                printf("{ event: \"Connecting to Wi-Fi with SSID %s\" }\n", WIFI_SSID);
-                if (cyw43_arch_wifi_connect_timeout_ms(WIFI_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK, 30000))
-                {
-                    printf("{ event: \"Failed to connect to Wi-Fi with SSID %s\" }\n", WIFI_SSID);
-                }
-                else
-                {
-                    // display the ip address in a human-readable form
-                    const auto* ip_address = reinterpret_cast<uint8_t*>(&(netif_default->ip_addr.addr));
-                    printf("{ IP_address: \"%d.%d.%d.%d\" }\n", ip_address[0], ip_address[1], ip_address[2],
-                           ip_address[3]);
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        return system_time_update_count;
     }
 #endif
 }
@@ -150,8 +112,10 @@ void sntp_set_system_time_us(const uint32_t sec, const uint32_t us)
     system_time_utc_anchor_us = static_cast<uint64_t>(sec) * 1000000 + us;
     system_time_monotonic_anchor_us = time_us_64();
     system_time_is_initialised = true;
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+    ++system_time_update_count;
+#endif
     critical_section_exit(&system_time_critical_section);
-    puts("-> synchronised system time from NTP");
 }
 
 
