@@ -3,3 +3,4 @@
 #
 add_subdirectory(pimoroni)
 add_subdirectory(SparkFun)
+add_subdirectory(waveshare)

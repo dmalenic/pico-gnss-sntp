@@ -20,6 +20,7 @@ namespace pimoroni
         uint miso;
         uint dc;
         uint bl;
+        uint reset = PIN_UNUSED;
     };
 
     struct ParallelPins
@@ -30,6 +31,7 @@ namespace pimoroni
         uint rd_sck;
         uint d0;
         uint bl;
+        uint reset = PIN_UNUSED;
     };
 
     SPIPins get_spi_pins(BG_SPI_SLOT slot);

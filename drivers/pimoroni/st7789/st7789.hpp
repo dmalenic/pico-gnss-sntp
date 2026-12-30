@@ -43,6 +43,9 @@ namespace pimoroni
         uint d0;
         uint bl;
         uint vsync = PIN_UNUSED; // only available on some products
+        // Pimoroni boards reset is linked to pico RUN and controlled by hardware,
+        // Waveshare boards expose display reset pin to software reset
+        uint reset_pin = PIN_UNUSED;
         uint parallel_sm{};
         PIO parallel_pio{};
         uint parallel_offset{};
@@ -63,8 +66,10 @@ namespace pimoroni
         ST7789(const uint16_t width, const uint16_t height, const Rotation rotation, const ParallelPins& pins) :
             DisplayDriver(width, height, rotation),
             spi(nullptr), round(false),
-            cs(pins.cs), dc(pins.dc), wr_sck(pins.wr_sck), rd_sck(pins.rd_sck), d0(pins.d0), bl(pins.bl)
+            cs(pins.cs), dc(pins.dc), wr_sck(pins.wr_sck), rd_sck(pins.rd_sck), d0(pins.d0), bl(pins.bl),
+            reset_pin(pins.reset)
         {
+            reset_display();
             parallel_pio = pio1;
             pio_set_gpio_base(parallel_pio, d0 + 8 >= 32 ? 16 : 0);
             parallel_sm = pio_claim_unused_sm(parallel_pio, true);
@@ -123,8 +128,9 @@ namespace pimoroni
                const SPIPins& pins) :
             DisplayDriver(width, height, rotation),
             spi(pins.spi), round(round),
-            cs(pins.cs), dc(pins.dc), wr_sck(pins.sck), d0(pins.mosi), bl(pins.bl)
+            cs(pins.cs), dc(pins.dc), wr_sck(pins.sck), d0(pins.mosi), bl(pins.bl), reset_pin(pins.reset)
         {
+            reset_display();
             // configure spi interface and pins
             spi_init(spi, SPI_BAUD);
 
@@ -151,5 +157,22 @@ namespace pimoroni
         void write_blocking_dma(const uint8_t* src, size_t len) const;
         void write_blocking_parallel(const uint8_t* src, size_t len) const;
         void command(uint8_t command, size_t len = 0, const char* data = nullptr) const;
+        void reset_display() const
+        {
+            // if display board exposes reset pin, perform explicit display board reset
+            // Pimoroni Display Packs have dedicated circuits, Waveshare expose pin and require software reset
+            if (reset_pin != PIN_UNUSED)
+            {
+                gpio_init(reset_pin);
+                gpio_set_dir(reset_pin, true);
+                gpio_pull_up(reset_pin);
+
+                gpio_put(reset_pin, true);
+                sleep_ms(200);
+                gpio_put(reset_pin, false);
+                sleep_ms(100);
+                gpio_put(reset_pin, true);
+            }
+        }
     };
 }

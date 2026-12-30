@@ -39,6 +39,21 @@ ST7789 st7789(WIDTH, HEIGHT, ROTATE_0, false, {
 });
 ```
 
+SPI with Waveshare Pico-LCD-2 (SKU: 19888)
+
+```c++
+ST7789 st7789(WIDTH, HEIGHT, ROTATE_0, false, {
+    spi1,                          // SPI instance
+    9,                             // Chip-select
+    10,                            // SPI Clock (spi1)
+    11,                            // SPI Out (spi1)
+    PIN_UNUSED,                    // SPI In
+    8,                             // SPI Data/Command
+    13,                            // Backlight
+    12                             // Reset 
+});
+```
+
 ## Reference
 
 ### Update
