@@ -8,12 +8,15 @@
 
 #include "hardware/timer.h"
 #include "lwip/apps/sntp.h"
+#include "lwip/ip_addr.h"
 #include "lwip/netif.h"
 #include "pico/critical_section.h"
 
 #include <cassert>
+#include <cstdio>
 #include <cstdint>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 extern "C" void sntp_set_system_time_us(uint32_t seconds, uint32_t microseconds);
@@ -23,8 +26,42 @@ namespace
 {
     uint64_t fakeMonotonicUs = 0;
     struct netif fakeNetif{};
+    ip_addr_t configuredSntpServer{};
     std::vector<std::string> callOrder;
     std::string fallbackServer;
+    bool lwipLockHeld = false;
+    bool sntpClientStarted = false;
+
+    std::string captureOutput(void (*action)())
+    {
+        FILE* temporaryOutput = tmpfile();
+        assert(temporaryOutput != nullptr);
+        fflush(stdout);
+        const int savedStdout = dup(fileno(stdout));
+        assert(savedStdout >= 0);
+        assert(dup2(fileno(temporaryOutput), fileno(stdout)) >= 0);
+
+        action();
+
+        fflush(stdout);
+        assert(dup2(savedStdout, fileno(stdout)) >= 0);
+        close(savedStdout);
+        rewind(temporaryOutput);
+        char buffer[256]{};
+        const size_t bytesRead = fread(buffer, 1, sizeof(buffer), temporaryOutput);
+        fclose(temporaryOutput);
+        return std::string(buffer, bytesRead);
+    }
+
+    std::string captureClientStartOutput()
+    {
+        return captureOutput(lwip_sntp_cli::lwip_sntp_client_start);
+    }
+
+    std::string captureServerAddressLog()
+    {
+        return captureOutput(lwip_sntp_cli::log_server_address_if_changed);
+    }
 
     void testCalendarConversion()
     {
@@ -85,10 +122,44 @@ namespace
         assert(fallbackServer == "pool.ntp.org");
 
         callOrder.clear();
-        lwip_sntp_cli::lwip_sntp_client_start();
+        configuredSntpServer.addr.bytes[0] = 192;
+        configuredSntpServer.addr.bytes[1] = 0;
+        configuredSntpServer.addr.bytes[2] = 2;
+        configuredSntpServer.addr.bytes[3] = 123;
+        const std::string resolvedOutput = captureClientStartOutput();
         assert(callOrder.size() == 2);
         assert(callOrder[0] == "poll-mode");
         assert(callOrder[1] == "sntp-init");
+        assert(resolvedOutput.find("SNTP_server_IP_address: \"192.0.2.123\"") != std::string::npos);
+        assert(captureServerAddressLog().empty());
+
+        callOrder.clear();
+        configuredSntpServer = {};
+        const std::string unresolvedOutput = captureClientStartOutput();
+        assert(unresolvedOutput.find("DNS/DHCP pending") != std::string::npos);
+        assert(unresolvedOutput.find("0.0.0.0") == std::string::npos);
+        assert(captureServerAddressLog().empty());
+
+        configuredSntpServer.addr.bytes[0] = 198;
+        configuredSntpServer.addr.bytes[1] = 51;
+        configuredSntpServer.addr.bytes[2] = 100;
+        configuredSntpServer.addr.bytes[3] = 7;
+        const std::string delayedAddressOutput = captureServerAddressLog();
+        assert(delayedAddressOutput.find("SNTP_server_IP_address: \"198.51.100.7\"") != std::string::npos);
+        assert(captureServerAddressLog().empty());
+
+        configuredSntpServer.addr.bytes[3] = 8;
+        const std::string changedAddressOutput = captureServerAddressLog();
+        assert(changedAddressOutput.find("SNTP_server_IP_address: \"198.51.100.8\"") != std::string::npos);
+
+        configuredSntpServer = {};
+        assert(captureServerAddressLog().empty());
+        configuredSntpServer.addr.bytes[0] = 198;
+        configuredSntpServer.addr.bytes[1] = 51;
+        configuredSntpServer.addr.bytes[2] = 100;
+        configuredSntpServer.addr.bytes[3] = 8;
+        assert(captureServerAddressLog().empty());
+        assert(!lwipLockHeld);
     }
 }
 
@@ -122,10 +193,14 @@ int cyw43_arch_init()
 
 void cyw43_arch_lwip_begin()
 {
+    assert(!lwipLockHeld);
+    lwipLockHeld = true;
 }
 
 void cyw43_arch_lwip_end()
 {
+    assert(lwipLockHeld);
+    lwipLockHeld = false;
 }
 
 void cyw43_arch_gpio_put(int, bool)
@@ -151,6 +226,29 @@ void sntp_setservername(uint8_t index, const char* server)
     callOrder.emplace_back("fallback-server");
 }
 
+const ip_addr_t* sntp_getserver(uint8_t index)
+{
+    assert(index == 0);
+    assert(lwipLockHeld);
+    assert(sntpClientStarted);
+    return &configuredSntpServer;
+}
+
+bool ip_addr_isany(const ip_addr_t* address)
+{
+    assert(lwipLockHeld);
+    return address == nullptr || (address->addr.bytes[0] == 0 && address->addr.bytes[1] == 0 &&
+        address->addr.bytes[2] == 0 && address->addr.bytes[3] == 0);
+}
+
+char* ipaddr_ntoa_r(const ip_addr_t* address, char* buffer, int bufferLength)
+{
+    assert(lwipLockHeld);
+    const int written = std::snprintf(buffer, static_cast<size_t>(bufferLength), "%u.%u.%u.%u",
+        address->addr.bytes[0], address->addr.bytes[1], address->addr.bytes[2], address->addr.bytes[3]);
+    return written >= 0 && written < bufferLength ? buffer : nullptr;
+}
+
 void sntp_servermode_dhcp(int enabled)
 {
     assert(enabled == 1);
@@ -165,6 +263,7 @@ void sntp_setoperatingmode(uint8_t mode)
 
 void sntp_init()
 {
+    sntpClientStarted = true;
     callOrder.emplace_back("sntp-init");
 }
 

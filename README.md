@@ -121,3 +121,13 @@ The firmware entry point is gnss_demo_pvt.cpp:
 * [lwip_sntp_server_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_server_conn.cpp) and [lwip_sntp_client_conn.cpp](src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp) — network modes.
 * [callendar.cpp](src/u-blox_gnss_v4/callendar.cpp) and [gnss_display.cpp](src/u-blox_gnss_v4/gnss_display.cpp) — time conversion and presentation.
 * [src/u-blox_gnss_v4/tests/](src/u-blox_gnss_v4/tests/) — protocol, calendar, timezone, formatting, and placement checks.
+
+## Known Issues:
+
+| # | Severity | File | Lines | Vulnerability | Confidence | Status |
+|---|----------|------|-------|---------------|------------|--------|
+| 1 | 🟡 MEDIUM | `src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp` | 109-118 | Unauthenticated fallback SNTP can set the clock from a forged response or an attacker-controlled server supplied through DHCP. | 8/10 | Open |
+
+**What a fix could look like:** The strongest simple option is to disable fallback SNTP as a source of system time and use GNSS time only. If fallback is needed, configure a trusted server rather than accepting one from DHCP, and make fallback explicitly opt-in. That reduces exposure to a malicious DHCP server, but **does not stop a local attacker from spoofing SNTP traffic**. Timestamp plausibility checks and limiting large clock changes can reduce the impact, but they are not authentication.
+
+Cryptographic protection would require an authenticated time protocol such as NTS; that may be impractical with the current lwIP SNTP client and Pico resource constraints. No changes have been made.

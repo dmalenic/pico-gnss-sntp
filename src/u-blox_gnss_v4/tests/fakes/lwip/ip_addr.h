@@ -27,3 +27,7 @@ struct ip_addr_t
 #define ip4_addr2(address) ((address)->bytes[1])
 #define ip4_addr3(address) ((address)->bytes[2])
 #define ip4_addr4(address) ((address)->bytes[3])
+
+#define IPADDR_STRLEN_MAX 16
+bool ip_addr_isany(const ip_addr_t* address);
+char* ipaddr_ntoa_r(const ip_addr_t* address, char* buffer, int bufferLength);

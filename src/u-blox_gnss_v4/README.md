@@ -17,7 +17,10 @@ with the same timezone rules; GNSS operation is unchanged when the receiver is a
 option 42 takes precedence over the DNS fallback `pool.ntp.org`. The displayed clock remains unset until the first
 valid SNTP reply, then advances from the monotonic hardware timer between SNTP updates. lwIP's SNTP callbacks use
 32-bit Unix seconds, so the client clock cannot represent dates after the 2106 Unix-time rollover, even though the
-calendar conversion routines support later Gregorian years.
+calendar conversion routines support later Gregorian years. When the client starts, it logs the currently configured
+server IP address or reports that DNS/DHCP resolution is pending. While running, it checks the configured server every
+100 ms and logs the address once it becomes available, and again if the configured address changes. The first SNTP
+request event also logs the actual destination IP used for that request.
 
 When GNSS initialization succeeds on Pico-W or Pico2-W, the demo instead starts a primary SNTP server on UDP port 123;
 the client is not started in this mode. Replies are sent only to valid client-mode SNTP requests from the Wi-Fi

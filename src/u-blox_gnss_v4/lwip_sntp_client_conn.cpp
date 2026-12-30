@@ -11,12 +11,35 @@
 #include "pico/cyw43_arch.h"
 #include "pico/critical_section.h"
 #include "lwip/apps/sntp.h"
+#include "lwip/ip_addr.h"
+
+#include <cstdio>
 
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
 namespace
 {
     constexpr char ntp_fallback_server[] = "pool.ntp.org";
     uint32_t system_time_update_count = 0;
+    std::string last_logged_server_address;
+
+    bool get_configured_server_address(std::string* address)
+    {
+        if (address == nullptr)
+            return false;
+
+        char buffer[IPADDR_STRLEN_MAX]{};
+        bool available = false;
+        cyw43_arch_lwip_begin();
+        const ip_addr_t* server = sntp_getserver(0);
+        if (server != nullptr && !ip_addr_isany(server) &&
+            ipaddr_ntoa_r(server, buffer, sizeof(buffer)) != nullptr)
+            available = true;
+        cyw43_arch_lwip_end();
+
+        if (available)
+            *address = buffer;
+        return available;
+    }
 }
 #endif
 
@@ -52,11 +75,31 @@ namespace lwip_sntp_cli
 
     void lwip_sntp_client_start()
     {
-        // initialise the lwIP/SNTP application
+        last_logged_server_address.clear();
+
         cyw43_arch_lwip_begin();
         sntp_setoperatingmode(SNTP_OPMODE_POLL); // lwIP/SNTP also accepts SNTP_OPMODE_LISTENONLY
         sntp_init();
         cyw43_arch_lwip_end();
+
+        std::string serverAddress;
+        if (get_configured_server_address(&serverAddress))
+        {
+            last_logged_server_address = serverAddress;
+            printf("{ info: { SNTP_server_IP_address: \"%s\" } }\n", serverAddress.c_str());
+        }
+        else
+            printf("{ info: \"SNTP server IP address is not available yet (DNS/DHCP pending).\" }\n");
+    }
+
+    void log_server_address_if_changed()
+    {
+        std::string serverAddress;
+        if (!get_configured_server_address(&serverAddress) || serverAddress == last_logged_server_address)
+            return;
+
+        last_logged_server_address = serverAddress;
+        printf("{ info: { SNTP_server_IP_address: \"%s\" } }\n", serverAddress.c_str());
     }
 
     std::string timezone_string()
