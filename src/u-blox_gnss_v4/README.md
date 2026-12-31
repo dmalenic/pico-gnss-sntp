@@ -70,11 +70,15 @@ drive this additional load; later RP2350 revisions may not need the workaround.
 The demo uses Pico USB for standard I/O.
 
 The display uses the existing ST7789 SPI configuration from the Pico Display 2.8 example. Standalone host calendar,
-SNTP-client-clock, and SNTP-server protocol tests can be run with:
+timezone, SNTP-client-clock, and SNTP-server protocol tests can be run with:
 
 ```sh
 g++ -std=c++17 -Wall -Wextra -Werror src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/tests/gnss_calendar_range_test.cpp -o build_pico2/gnss_calendar_range_test
 build_pico2/gnss_calendar_range_test
+g++ -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -Wno-format-truncation -DCURRENT_TARGET_PICO_W -Isrc/u-blox_gnss_v4/tests/display_fakes -Isrc/u-blox_gnss_v4/tests/fakes -Isrc/u-blox_gnss_v4 src/u-blox_gnss_v4/gnss_display.cpp src/u-blox_gnss_v4/gnss_display_format.cpp src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_dhcp_timezone.cpp src/u-blox_gnss_v4/tests/gnss_display_timezone_test.cpp -o build_pico2/gnss_display_timezone_wifi_test
+build_pico2/gnss_display_timezone_wifi_test
+g++ -std=c++17 -Wall -Wextra -Werror -Wno-missing-field-initializers -Wno-format-truncation -Isrc/u-blox_gnss_v4/tests/display_fakes -Isrc/u-blox_gnss_v4/tests/fakes -Isrc/u-blox_gnss_v4 src/u-blox_gnss_v4/gnss_display.cpp src/u-blox_gnss_v4/gnss_display_format.cpp src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_dhcp_timezone.cpp src/u-blox_gnss_v4/tests/gnss_display_timezone_test.cpp -o build_pico2/gnss_display_timezone_nonwifi_test
+build_pico2/gnss_display_timezone_nonwifi_test
 g++ -std=c++17 -Wall -Wextra -Werror -DCURRENT_TARGET_PICO_W -DWIFI_SSID=\\"host\\" -DWIFI_PASSWORD=\\"host\\" -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/lwip_sntp_client_conn.cpp src/u-blox_gnss_v4/wifi_conn.cpp src/u-blox_gnss_v4/tests/callendar_sntp_test.cpp -o build_pico2/callendar_sntp_test
 build_pico2/callendar_sntp_test
 g++ -std=c++17 -Wall -Wextra -Werror -Isrc/u-blox_gnss_v4/tests/fakes src/u-blox_gnss_v4/callendar.cpp src/u-blox_gnss_v4/sntp_event_log.cpp src/u-blox_gnss_v4/tests/sntp_event_log_test.cpp -o build_pico2/sntp_event_log_test

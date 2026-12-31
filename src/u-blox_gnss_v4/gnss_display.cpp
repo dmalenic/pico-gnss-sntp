@@ -179,8 +179,7 @@ namespace gnss_display
             graphics.set_font(&font8);
             graphics.set_pen(display_state.current_pallet.gnss_info_color);
             drawTextLeftAligned(display_state.last_iso8601_text, ISO_DATE_LEFT, DATE_TOP, 2);
-            const int isoTextWidth = graphics.measure_text(display_state.last_iso8601_text, 2);
-            drawTextLeftAligned(display_state.current_timezone, DATE_TOP + DATE_HEIGHT, isoTextWidth, 2);
+            drawTextLeftAligned(display_state.current_timezone, ISO_DATE_LEFT, DATE_TOP + DATE_HEIGHT, 2);
 
             drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
 
