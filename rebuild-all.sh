@@ -43,7 +43,14 @@ _rebuild_all_prompt_required() {
 }
 
 _rebuild_all_remove_password_artifacts() {
-  grep -RIlZ -- WIFI_PASSWORD . | xargs -0 -r rm -f -- || true
+  local -a pipeline_status
+
+  grep -RIlZ -- WIFI_PASSWORD . | xargs -0 -r rm -f --
+  pipeline_status=("${PIPESTATUS[@]}")
+  if ((pipeline_status[0] > 1 || pipeline_status[1] != 0)); then
+    printf 'Could not clean all generated files containing WIFI_PASSWORD.\n' >&2
+    return 1
+  fi
 }
 
 _rebuild_all_board() {
@@ -57,7 +64,7 @@ _rebuild_all_board() {
   fi
 
   (
-    cd "$directory" || exit "$failure_status"
+    cd -- "./$directory" || exit "$failure_status"
     entries=(*)
     if ((${#entries[@]})) && ! rm -rf -- "${entries[@]}"; then
       printf 'Could not clear %s.\n' "$directory" >&2
@@ -66,7 +73,7 @@ _rebuild_all_board() {
 
     if cmake "-DPICO_BOARD=$board" "-DPICO_PLATFORM=$platform" -DCMAKE_BUILD_TYPE=Release .. &&
       cmake --build . -j16; then
-      _rebuild_all_remove_password_artifacts
+      _rebuild_all_remove_password_artifacts || exit "$failure_status"
       exit 0
     fi
 
@@ -104,6 +111,11 @@ _rebuild_all_main() {
   printf 'Using CMake TZ string: %s\n' "$TZ"
 
   (
+    shopt -u failglob
+    if ! unset GLOBIGNORE; then
+      printf 'Could not disable GLOBIGNORE for build cleanup.\n' >&2
+      exit 1
+    fi
     shopt -s dotglob nullglob
     _rebuild_all_board pico rp2040 2 || exit $?
     _rebuild_all_board pico_w rp2040 4 || exit $?
