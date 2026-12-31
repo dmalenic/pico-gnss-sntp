@@ -64,7 +64,11 @@ cmake -S . -B build_pico2_w -DPICO_BOARD=pico2_w -DPICO_PLATFORM=rp2350 -DCMAKE_
 cmake --build build_pico2_w -j
 ```
 
-The firmware target is `u-blox_gnss_demo`; `pico_add_extra_outputs` also generates flashable output files. After configuring the four build directories, run `./build-all.sh` to build them without reconfiguring. Run `./rebuild-all.sh` to reconfigure and build all four boards; **this script deletes the contents of all four build directories first.**
+The firmware target is `u-blox_gnss_demo`; `pico_add_extra_outputs` also generates flashable output files. After configuring the four build directories, run `./build-all.sh` to build them without reconfiguring. Run `./rebuild-all.sh` to reconfigure and build all four boards; if `WIFI_SSID`, `WIFI_PASSWORD`, or `TZ` is unset or empty, it prompts for that value. Password input is silent and the confirmation prints one `*` per character, so the password itself is hidden but its length remains visible. **This script deletes the contents of all four build directories first.**
+
+If the script needs to prompt for SSID and you want prompted values to remain available in the current Bash session, run it as `source ./rebuild-all.sh`. Sourcing exports the values into that shell, so later sourced runs in the same shell reuse them; it does not persist them across terminal sessions. Sourcing still performs the full rebuild and deletes the build-directory contents, just like running the script normally.
+
+The script passes `TZ` to CMake as a build-time value, but it does not currently change the timezone displayed by the firmware; the display uses the DHCP-provided timezone when available, otherwise its compiled-in fallback described above.
 
 For CLion, configure `PICO_SDK_PATH` and `PICO_EXTRAS_PATH` in the CMake profile environment. Set `PICO_BOARD` and `PICO_PLATFORM` in CMake options for that profile using the values above. Add the Wi-Fi credentials only to profiles targeting a W board, and treat their build directories and firmware as sensitive.
 

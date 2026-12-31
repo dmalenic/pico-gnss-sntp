@@ -48,8 +48,11 @@ namespace gnss_display
             std::string last_latitude_text;
             std::string last_longitude_text;
             std::string last_altitude_text;
+            std::string sntp_server_address;
             pallet_t current_pallet;
             bool position_valid = false;
+            bool timestamp_valid = false;
+            bool sntp_client_mode = false;
         } display_state_t;
     }
 
@@ -176,12 +179,15 @@ namespace gnss_display
             graphics.set_pen(background_color);
             graphics.clear();
 
-            graphics.set_font(&font8);
-            graphics.set_pen(display_state.current_pallet.gnss_info_color);
-            drawTextLeftAligned(display_state.last_iso8601_text, ISO_DATE_LEFT, DATE_TOP, 2);
-            drawTextLeftAligned(display_state.current_timezone, ISO_DATE_LEFT, DATE_TOP + DATE_HEIGHT, 2);
+            if (display_state.timestamp_valid)
+            {
+                graphics.set_font(&font8);
+                graphics.set_pen(display_state.current_pallet.gnss_info_color);
+                drawTextLeftAligned(display_state.last_iso8601_text, ISO_DATE_LEFT, DATE_TOP, 2);
+                drawTextLeftAligned(display_state.current_timezone, ISO_DATE_LEFT, DATE_TOP + DATE_HEIGHT, 2);
 
-            drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
+                drawClock(formatClock(display_state.last_timestamp, display_state.timezone_string.c_str()));
+            }
 
             if (display_state.position_valid)
             {
@@ -197,6 +203,15 @@ namespace gnss_display
                 drawTextLeft(display_state.last_longitude_text, POSITION_TOP + POSITION_LINE_HEIGHT, positionWidth, 2);
                 drawTextLeft(display_state.last_altitude_text, POSITION_TOP + 2 * POSITION_LINE_HEIGHT, positionWidth,
                              2);
+            }
+            else if (display_state.sntp_client_mode)
+            {
+                graphics.set_font(&font8);
+                graphics.set_pen(display_state.current_pallet.gnss_info_color);
+                const std::string serverLabel = display_state.sntp_server_address.empty()
+                                                    ? "NTP pending"
+                                                    : "NTP " + display_state.sntp_server_address;
+                drawTextCentered(serverLabel, POSITION_TOP + POSITION_LINE_HEIGHT, 2);
             }
 
             display.update(&graphics);
@@ -233,6 +248,8 @@ namespace gnss_display
 
     void update(const ::gnss_navpvt::Position& position, const gnss_navpvt::Timestamp& timestamp)
     {
+        display_state.sntp_client_mode = false;
+        display_state.timestamp_valid = true;
         display_state.last_timestamp = timestamp;
 #if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
         display_state.timezone_string = lwip_sntp_cli::timezone_string();
@@ -248,6 +265,28 @@ namespace gnss_display
             display_state.last_latitude_text = formatLatitude(position.latitude);
             display_state.last_longitude_text = formatLongitude(position.longitude);
             display_state.last_altitude_text = formatAltitude(position.altitude);
+        }
+        redraw();
+    }
+
+    void update_sntp_client(const gnss_navpvt::Timestamp& timestamp, const bool timestamp_valid,
+                            const std::string& server_address)
+    {
+        display_state.sntp_client_mode = true;
+        display_state.timestamp_valid = timestamp_valid;
+        display_state.position_valid = false;
+        display_state.sntp_server_address = server_address;
+        if (timestamp_valid)
+        {
+            display_state.last_timestamp = timestamp;
+#if defined(CURRENT_TARGET_PICO2_W) || defined(CURRENT_TARGET_PICO_W)
+            display_state.timezone_string = lwip_sntp_cli::timezone_string();
+#else
+            display_state.timezone_string = gnss_navpvt::TZ_STRING;
+#endif
+            const auto iso = formatIso8601andTimezoneName(timestamp, display_state.timezone_string.c_str());
+            display_state.last_iso8601_text = std::get < 0 > (iso);
+            display_state.current_timezone = std::get < 1 > (iso);
         }
         redraw();
     }

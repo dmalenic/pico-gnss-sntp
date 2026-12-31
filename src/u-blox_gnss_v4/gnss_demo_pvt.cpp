@@ -202,13 +202,9 @@ static void loop()
             lwip_sntp_cli::log_server_address_if_changed();
             uint64_t seconds = 0;
             uint32_t microseconds = 0;
-            if (lwip_sntp_cli::get_time_utc(&seconds, &microseconds) &&
-                callendar::timestampFromUnixTime(seconds, microseconds, &timestamp))
-            {
-                // No GNSS means there is no position information to display.
-                position.valid = false;
-                gnss_display::update(position, timestamp);
-            }
+            const bool timestamp_valid = lwip_sntp_cli::get_time_utc(&seconds, &microseconds) &&
+                callendar::timestampFromUnixTime(seconds, microseconds, &timestamp);
+            gnss_display::update_sntp_client(timestamp, timestamp_valid, lwip_sntp_cli::server_address());
         }
 #endif
     }

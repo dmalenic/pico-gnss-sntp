@@ -131,24 +131,29 @@ namespace
         assert(callOrder[0] == "poll-mode");
         assert(callOrder[1] == "sntp-init");
         assert(resolvedOutput.find("SNTP_server_IP_address: \"192.0.2.123\"") != std::string::npos);
+        assert(lwip_sntp_cli::server_address() == "192.0.2.123");
         assert(captureServerAddressLog().empty());
+        assert(!lwipLockHeld);
 
         callOrder.clear();
         configuredSntpServer = {};
         const std::string unresolvedOutput = captureClientStartOutput();
         assert(unresolvedOutput.find("DNS/DHCP pending") != std::string::npos);
         assert(unresolvedOutput.find("0.0.0.0") == std::string::npos);
+        assert(lwip_sntp_cli::server_address().empty());
         assert(captureServerAddressLog().empty());
 
         configuredSntpServer.addr.bytes[0] = 198;
         configuredSntpServer.addr.bytes[1] = 51;
         configuredSntpServer.addr.bytes[2] = 100;
         configuredSntpServer.addr.bytes[3] = 7;
+        assert(lwip_sntp_cli::server_address() == "198.51.100.7");
         const std::string delayedAddressOutput = captureServerAddressLog();
         assert(delayedAddressOutput.find("SNTP_server_IP_address: \"198.51.100.7\"") != std::string::npos);
         assert(captureServerAddressLog().empty());
 
         configuredSntpServer.addr.bytes[3] = 8;
+        assert(lwip_sntp_cli::server_address() == "198.51.100.8");
         const std::string changedAddressOutput = captureServerAddressLog();
         assert(changedAddressOutput.find("SNTP_server_IP_address: \"198.51.100.8\"") != std::string::npos);
 

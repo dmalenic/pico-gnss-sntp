@@ -102,6 +102,13 @@ namespace lwip_sntp_cli
         printf("{ info: { SNTP_server_IP_address: \"%s\" } }\n", serverAddress.c_str());
     }
 
+    std::string server_address()
+    {
+        std::string address;
+        get_configured_server_address(&address);
+        return address;
+    }
+
     std::string timezone_string()
     {
         cyw43_arch_lwip_begin();

@@ -20,7 +20,9 @@ valid SNTP reply, then advances from the monotonic hardware timer between SNTP u
 calendar conversion routines support later Gregorian years. When the client starts, it logs the currently configured
 server IP address or reports that DNS/DHCP resolution is pending. While running, it checks the configured server every
 100 ms and logs the address once it becomes available, and again if the configured address changes. The first SNTP
-request event also logs the actual destination IP used for that request.
+request event also logs the actual destination IP used for that request. In client mode, the display shows the configured
+server address (or `NTP pending` before resolution) in the longitude row; this updates independently of clock
+synchronization, while GNSS mode continues to show longitude there.
 
 When GNSS initialization succeeds on Pico-W or Pico2-W, the demo instead starts a primary SNTP server on UDP port 123;
 the client is not started in this mode. Replies are sent only to valid client-mode SNTP requests from the Wi-Fi
